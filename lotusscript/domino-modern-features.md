@@ -300,13 +300,15 @@ Represents a single JSON value. Returned by `GetElementByName`, `GetElementByPoi
 |----------|------|-------------|
 | `Value` | Variant | The element's value — type depends on JSON content |
 | `Name` | String | The element's property name (empty for array elements) |
-| `Type` | Long | Data type constant |
-| `IsString` | Boolean | True if string value |
-| `IsNumber` | Boolean | True if numeric value |
-| `IsArray` | Boolean | True if JSON array |
-| `IsObject` | Boolean | True if JSON object |
-| `IsBoolean` | Boolean | True if boolean value |
-| `IsNull` | Boolean | True if null value |
+| `Type` | Long | Constant indicating the value type |
+
+#### Methods
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `Copy(sourceElement)` | | Copy value from another NotesJSONElement (v14.5.1+) |
+
+**Note:** There are no `IsString`, `IsNumber`, `IsArray`, etc. properties. Use the `Type` property constant to check element types. Use `TypeName(elem.Value)` to check the LotusScript type of the value.
 
 ### NotesJSONObject
 
