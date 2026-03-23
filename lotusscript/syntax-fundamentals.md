@@ -377,6 +377,12 @@ idx = ArrayGetIndex(items, "search")  ' Returns index or NULL if not found
 ' ArrayReplace
 result = ArrayReplace(source, findArray, replaceArray)
 
+' ArrayUnique — remove duplicates (1D arrays only)
+Dim unique As Variant
+unique = ArrayUnique(myArray)            ' Case-sensitive (default)
+unique = ArrayUnique(myArray, 5)         ' Case+pitch insensitive
+' Comparison modes: 0=case+pitch sensitive, 1=case insensitive, 4=pitch insensitive, 5=both
+
 ' Evaluate to create arrays from @Formulas
 Dim result As Variant
 result = Evaluate(|@Explode("a,b,c"; ",")|)   ' Returns array: ["a", "b", "c"]
@@ -519,6 +525,67 @@ Delete cust    ' Explicit cleanup
 | `FreeFile()` | Next available file number |
 | `MessageBox` | Display message (client only — not for web!) |
 | `InputBox$` | Get input (client only — not for web!) |
+
+## Math Functions
+
+| Function | Description | Example |
+|----------|-------------|---------|
+| `Abs()` | Absolute value | `Abs(-5)` → `5` |
+| `Int()` | Truncate to integer (toward negative infinity) | `Int(3.7)` → `3`, `Int(-3.7)` → `-4` |
+| `Fix()` | Truncate to integer (toward zero) | `Fix(3.7)` → `3`, `Fix(-3.7)` → `-3` |
+| `Round()` | Round to specified decimal places | `Round(3.456, 2)` → `3.46` |
+| `Sgn()` | Sign: -1, 0, or 1 | `Sgn(-5)` → `-1` |
+| `Sqr()` | Square root | `Sqr(16)` → `4` |
+| `Exp()` | e raised to a power | `Exp(1)` → `2.718...` |
+| `Log()` | Natural logarithm | `Log(10)` → `2.302...` |
+| `Rnd()` | Random number 0 to 1 | `Int(Rnd() * 10) + 1` → 1-10 |
+| `Randomize` | Seed random number generator | `Randomize Timer` |
+
+### Trigonometric Functions
+
+| Function | Description |
+|----------|-------------|
+| `Sin(radians)` | Sine |
+| `Cos(radians)` | Cosine |
+| `Tan(radians)` | Tangent |
+| `ACos(value)` | Arccosine (returns radians) |
+| `ASin(value)` | Arcsine (returns radians) |
+| `ATn(value)` | Arctangent (returns radians) |
+| `ATn2(y, x)` | Two-argument arctangent (polar angle) |
+
+**Degree/radian conversion** (no built-in — write your own):
+```lotusscript
+Function deg2rad(deg As Double) As Double
+    deg2rad = deg * (3.14159265358979 / 180)
+End Function
+
+Function rad2deg(rad As Double) As Double
+    rad2deg = rad * (180 / 3.14159265358979)
+End Function
+```
+
+## Date/Time Functions
+
+| Function | Description | Example |
+|----------|-------------|---------|
+| `Now` | Current date and time | `Now` → `03/23/2026 10:30:00 AM` |
+| `Today` | Current date only | `Today` → `03/23/2026` |
+| `Time` | Current time only | `Time` → `10:30:00 AM` |
+| `Date` | Current date (same as Today) | |
+| `DateNumber(y, m, d)` | Create date from components | `DateNumber(2026, 3, 23)` |
+| `TimeNumber(h, m, s)` | Create time from components | `TimeNumber(14, 30, 0)` |
+| `DateValue(str)` | Parse string to date | `DateValue("03/23/2026")` |
+| `TimeValue(str)` | Parse string to time | `TimeValue("2:30 PM")` |
+| `Year(dt)` | Extract year | `Year(Now)` → `2026` |
+| `Month(dt)` | Extract month (1-12) | `Month(Now)` → `3` |
+| `Day(dt)` | Extract day (1-31) | `Day(Now)` → `23` |
+| `Hour(dt)` | Extract hour (0-23) | |
+| `Minute(dt)` | Extract minute (0-59) | |
+| `Second(dt)` | Extract second (0-59) | |
+| `Weekday(dt)` | Day of week (1=Sun, 7=Sat) | |
+| `DateDiff(dt1, dt2)` | Difference in seconds | |
+
+**Note:** For Domino document date fields, use `NotesDateTime` objects rather than native date functions — see domino-object-model.md.
 
 ## File I/O
 
