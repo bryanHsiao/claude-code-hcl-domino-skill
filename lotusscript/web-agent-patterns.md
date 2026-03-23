@@ -139,15 +139,9 @@ Sub SendJSON(jsonString As String)
 End Sub
 
 Sub SendJSONFromNav(nav As NotesJSONNavigator)
-    Dim session As New NotesSession
-    Dim stream As NotesStream
-    Set stream = session.CreateStream()
-    Call nav.Stringify(stream)
-    stream.Position = 0
-
     Print "Content-Type: application/json"
     Print ""
-    Print stream.ReadText()
+    Print nav.Stringify()
 End Sub
 ```
 

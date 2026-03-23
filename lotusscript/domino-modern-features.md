@@ -103,103 +103,141 @@ Native JSON handling — critical for web APIs.
 
 ### NotesJSONNavigator
 
-Parse and navigate JSON.
+Parse, navigate, and build JSON.
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `PreferUTF8` | Boolean | When True, string values from elements are auto-converted to UTF-8 byte arrays. Default: False |
+
+#### Methods
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `GetElementByName(name [, SuppressErrors])` | NotesJSONElement | Get element by property name |
+| `GetElementByPointer(pointer [, SuppressErrors])` | NotesJSONElement | Get element by JSON Pointer syntax (`/path/to/element`) |
+| `GetFirstElement()` | NotesJSONElement | Get first element (for sequential traversal) |
+| `GetNextElement(element)` | NotesJSONElement | Get next element after the given one |
+| `GetNthElement(index [, SuppressErrors])` | NotesJSONElement | Get element by position (**1-based**) |
+| `AppendElement(value [, name])` | NotesJSONElement | Append a value (String/Integer/Long/Double/Boolean). Name optional for arrays |
+| `AppendArray([name])` | NotesJSONArray | Append a JSON array |
+| `AppendObject(name)` | NotesJSONObject | Append a JSON object |
+| `Stringify()` | String | Convert entire navigator to JSON string — **no parameters needed** |
+
+#### Creating and Parsing
 
 ```lotusscript
 Dim session As New NotesSession
-
-' Parse JSON string
 Dim nav As NotesJSONNavigator
+
+' Parse existing JSON
 Set nav = session.CreateJSONNavigator(|{"name": "Scott", "age": 30, "tags": ["admin", "dev"]}|)
 
-' Get values by name (primary method)
+' Create empty navigator for building JSON
+Set nav = session.CreateJSONNavigator("")
+```
+
+#### Reading Values
+
+```lotusscript
+' GetElementByName — direct property access
 Dim name As String
 name = nav.GetElementByName("name").Value        ' "Scott"
-Dim age As Integer
-age = nav.GetElementByName("age").Value           ' 30
 
-' Shortcut: assign directly to variable
-Dim email As String
-email = nav.GetElementByName("email").Value       ' Quick but DANGEROUS — see below
+' GetElementByPointer — JSON Pointer syntax for nested access
+Dim tag As String
+tag = nav.GetElementByPointer("/tags/0").Value    ' "admin" (0-based array index)
 
 ' Navigate arrays
 Dim tagsArr As NotesJSONArray
 Set tagsArr = nav.GetElementByName("tags").Value
-Dim tag As NotesJSONElement
-Set tag = tagsArr.GetFirstElement()
-While Not (tag Is Nothing)
-    Print tag.Value    ' "admin", then "dev"
-    Set tag = tagsArr.GetNextElement(tag)
+Dim el As NotesJSONElement
+Set el = tagsArr.GetFirstElement()
+While Not (el Is Nothing)
+    Print el.Value
+    Set el = tagsArr.GetNextElement(el)
 Wend
 
-' Check element type
-Dim elem As NotesJSONElement
-Set elem = nav.GetElementByName("name")
-Print elem.Type    ' JSON element type constant
-Print elem.IsString
-Print elem.IsNumber
-Print elem.IsArray
-Print elem.IsObject
-Print elem.IsBoolean
-Print elem.IsNull
+' Sequential traversal
+Set el = nav.GetFirstElement()
+While Not (el Is Nothing)
+    Print el.Name & " = " & el.Value
+    Set el = nav.GetNextElement(el)
+Wend
+
+' By index (1-based!)
+Set el = nav.GetNthElement(2)    ' Second element
 ```
 
-### DANGER: GetElementByName and Nothing
+#### SuppressErrors (v14.5.1+)
 
-`GetElementByName` returns `Nothing` if the field doesn't exist. Chaining `.Value` on `Nothing` crashes:
+`GetElementByName`, `GetElementByPointer`, and `GetNthElement` all support an optional `SuppressErrors` Boolean parameter. When `True`, they return `Nothing` instead of throwing error 4843 ("JSON Element not found"):
 
 ```lotusscript
-' DANGEROUS — crashes if "name" doesn't exist in the JSON
-v = nav.GetElementByName("name").Value
+' WITHOUT SuppressErrors — throws error 4843 if "email" doesn't exist
+Set elem = nav.GetElementByName("email")           ' ERROR if missing
 
-' SAFE — explicit Nothing check
-Dim elem As NotesJSONElement
-Set elem = nav.GetElementByName("name")
+' WITH SuppressErrors — returns Nothing safely, no error handler needed
+Set elem = nav.GetElementByName("email", True)      ' Nothing if missing
 If Not (elem Is Nothing) Then
-    v = elem.Value
+    email = elem.Value
 End If
+
+' Works with GetElementByPointer too
+Set elem = nav.GetElementByPointer("/address/city", True)
+If Not (elem Is Nothing) Then
+    city = elem.Value
+End If
+
+' And with GetNthElement
+Set elem = nav.GetNthElement(99, True)               ' Nothing if out of range
 ```
 
-**Tip:** Consider writing a utility function that wraps `GetElementByName` with `On Error` handling to return a default value when the element is missing — avoids repeating the `Nothing` check throughout your code.
+This eliminates the need for `On Error Resume Next` blocks when checking for optional JSON fields.
 
-### NotesJSONObject
-
-Build JSON programmatically.
+#### Building JSON
 
 ```lotusscript
 Dim nav As NotesJSONNavigator
-Set nav = session.CreateJSONNavigator("{}")
+Set nav = session.CreateJSONNavigator("")
 
-' Build JSON object
-Dim root As NotesJSONObject
-Set root = nav.GetRootElement()
+' Append elements (value first, name second)
+Call nav.AppendElement("Scott Good", "name")
+Call nav.AppendElement(30, "age")
+Call nav.AppendElement(True, "active")
 
-' Add values
-Call root.AppendElement("name", "Scott Good")
-Call root.AppendElement("email", "scott@example.com")
-Call root.AppendElement("age", 30)
-Call root.AppendElement("active", True)
+' Append a nested object
+Dim obj As NotesJSONObject
+Set obj = nav.AppendObject("address")
+Call obj.AppendElement("Austin", "city")
+Call obj.AppendElement("TX", "state")
 
-' Add nested object
-Dim addressObj As NotesJSONObject
-Set addressObj = root.AppendObjectElement("address")
-Call addressObj.AppendElement("city", "Austin")
-Call addressObj.AppendElement("state", "TX")
+' Append an array
+Dim arr As NotesJSONArray
+Set arr = nav.AppendArray("tags")
+Call arr.AppendElement("admin")
+Call arr.AppendElement("developer")
 
-' Add array
-Dim tagsArr As NotesJSONArray
-Set tagsArr = root.AppendArrayElement("tags")
-Call tagsArr.AppendElement("admin")
-Call tagsArr.AppendElement("developer")
+' Convert to string — no stream needed!
+Dim jsonString As String
+jsonString = nav.Stringify()
+' Result: {"name":"Scott Good","age":30,"active":true,"address":{"city":"Austin","state":"TX"},"tags":["admin","developer"]}
+```
 
-' Output as string
+#### Stringify — No Stream Required
+
+`Stringify()` returns a String directly. Do **not** use the stream-based approach:
+
+```lotusscript
+' CORRECT — simple and direct
+Dim result As String
+result = nav.Stringify()
+
+' WRONG — unnecessarily complex, do not do this
 Dim stream As NotesStream
 Set stream = session.CreateStream()
-Call nav.Stringify(stream)
-stream.Position = 0
-Dim jsonString As String
-jsonString = stream.ReadText()
-' Result: {"name":"Scott Good","email":"scott@example.com","age":30,"active":true,"address":{"city":"Austin","state":"TX"},"tags":["admin","developer"]}
+Call nav.Stringify(stream)           ' Stringify does not take parameters
 ```
 
 ### Document to JSON Pattern
@@ -208,26 +246,16 @@ jsonString = stream.ReadText()
 Function DocToJSON(doc As NotesDocument) As String
     Dim session As New NotesSession
     Dim nav As NotesJSONNavigator
-    Set nav = session.CreateJSONNavigator("{}")
+    Set nav = session.CreateJSONNavigator("")
 
-    Dim root As NotesJSONObject
-    Set root = nav.GetRootElement()
+    Call nav.AppendElement(doc.UniversalID, "unid")
+    Call nav.AppendElement(doc.GetItemValue("Form")(0), "form")
+    Call nav.AppendElement(CStr(doc.Created), "created")
+    Call nav.AppendElement(doc.GetItemValue("FirstName")(0), "firstName")
+    Call nav.AppendElement(doc.GetItemValue("LastName")(0), "lastName")
+    Call nav.AppendElement(doc.GetItemValue("Email")(0), "email")
 
-    Call root.AppendElement("unid", doc.UniversalID)
-    Call root.AppendElement("form", doc.GetItemValue("Form")(0))
-    Call root.AppendElement("created", CStr(doc.Created))
-    Call root.AppendElement("modified", CStr(doc.LastModified))
-
-    ' Add document fields
-    Call root.AppendElement("firstName", doc.GetItemValue("FirstName")(0))
-    Call root.AppendElement("lastName", doc.GetItemValue("LastName")(0))
-    Call root.AppendElement("email", doc.GetItemValue("Email")(0))
-
-    Dim stream As NotesStream
-    Set stream = session.CreateStream()
-    Call nav.Stringify(stream)
-    stream.Position = 0
-    DocToJSON = stream.ReadText()
+    DocToJSON = nav.Stringify()
 End Function
 ```
 
@@ -237,27 +265,23 @@ End Function
 Function CollectionToJSON(dc As NotesDocumentCollection) As String
     Dim session As New NotesSession
     Dim nav As NotesJSONNavigator
-    Set nav = session.CreateJSONNavigator("[]")
+    Set nav = session.CreateJSONNavigator("")
 
     Dim arr As NotesJSONArray
-    Set arr = nav.GetRootElement()
+    Set arr = nav.AppendArray()
 
     Dim doc As NotesDocument
     Set doc = dc.GetFirstDocument()
     While Not (doc Is Nothing)
         Dim obj As NotesJSONObject
-        Set obj = arr.AppendObjectElement()
-        Call obj.AppendElement("unid", doc.UniversalID)
-        Call obj.AppendElement("name", doc.GetItemValue("FullName")(0))
-        Call obj.AppendElement("email", doc.GetItemValue("Email")(0))
+        Set obj = arr.AppendObject("")
+        Call obj.AppendElement(doc.UniversalID, "unid")
+        Call obj.AppendElement(doc.GetItemValue("FullName")(0), "name")
+        Call obj.AppendElement(doc.GetItemValue("Email")(0), "email")
         Set doc = dc.GetNextDocument(doc)
     Wend
 
-    Dim stream As NotesStream
-    Set stream = session.CreateStream()
-    Call nav.Stringify(stream)
-    stream.Position = 0
-    CollectionToJSON = stream.ReadText()
+    CollectionToJSON = nav.Stringify()
 End Function
 ```
 
