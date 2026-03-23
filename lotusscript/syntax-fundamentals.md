@@ -9,8 +9,9 @@ Option Public        ' Makes all module-level declarations public (accessible fr
 Option Declare       ' Requires all variables to be declared (ALWAYS use this)
 Option Base 1        ' Makes arrays 1-based instead of default 0-based
 
-%Include "lsconst.lss"    ' Include constants file
-%Include "mylib.lss"       ' Include shared code
+Use "MyScriptLibrary"      ' Import a shared script library (makes its Public members available)
+%Include "lsconst.lss"     ' Include constants file
+%Include "mylib.lss"        ' Include shared code
 ```
 
 **Always start scripts with `Option Public` and `Option Declare`.**
@@ -312,6 +313,8 @@ End Sub
 | `Val()` | String to number | `Val("42.5")` → `42.5` |
 | `Asc()` | Character to ASCII | `Asc("A")` → `65` |
 | `Chr$()` | ASCII to character | `Chr$(65)` → `"A"` |
+| `Uni()` | Character to Unicode code | `Uni("é")` → Unicode value |
+| `UChr()` | Unicode code to character | `UChr(233)` → `"é"` |
 | `Format$()` | Format value (see below) | `Format$(1234.5, "#,##0.00")` |
 | `FullTrim()` | Trim leading, trailing, AND duplicate whitespace | `FullTrim("  a  b  ")` → `"a b"` |
 | `Replace()` | Find and replace in strings | `Replace("hello world", "world", "there")` |
@@ -484,6 +487,19 @@ Dim person As PersonInfo
 person.firstName = "Scott"
 person.lastName = "Good"
 person.age = 30
+```
+
+## With Statement
+
+Shorthand for accessing multiple members of the same object:
+
+```lotusscript
+With doc
+    .Form = "Contact"
+    Call .ReplaceItemValue("FirstName", "Scott")
+    Call .ReplaceItemValue("LastName", "Rosano")
+    Call .Save(True, False)
+End With
 ```
 
 ## Classes
