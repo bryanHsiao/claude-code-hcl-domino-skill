@@ -565,6 +565,8 @@ Delete cust    ' Explicit cleanup
 | `FileLen()` | File size |
 | `FreeFile()` | Next available file number |
 | `Kill` | Delete a file from disk |
+| `MkDir` | Create a directory |
+| `Name` | Rename a file or directory |
 | `GetThreadInfo()` | Runtime info: current line, proc name, module name, etc. |
 | `MessageBox` | Display message (client only — not for web!) |
 | `InputBox$` | Get input (client only — not for web!) |
