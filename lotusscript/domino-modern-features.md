@@ -112,15 +112,19 @@ Dim session As New NotesSession
 Dim nav As NotesJSONNavigator
 Set nav = session.CreateJSONNavigator(|{"name": "Scott", "age": 30, "tags": ["admin", "dev"]}|)
 
-' Get values by path
+' Get values by name (primary method)
 Dim name As String
-name = nav.GetElementByPointer("/name").Value        ' "Scott"
+name = nav.GetElementByName("name").Value        ' "Scott"
 Dim age As Integer
-age = nav.GetElementByPointer("/age").Value           ' 30
+age = nav.GetElementByName("age").Value           ' 30
+
+' Shortcut: assign directly to variable
+Dim email As String
+email = nav.GetElementByName("email").Value       ' Quick but DANGEROUS — see below
 
 ' Navigate arrays
 Dim tagsArr As NotesJSONArray
-Set tagsArr = nav.GetElementByPointer("/tags").Value
+Set tagsArr = nav.GetElementByName("tags").Value
 Dim tag As NotesJSONElement
 Set tag = tagsArr.GetFirstElement()
 While Not (tag Is Nothing)
@@ -130,7 +134,7 @@ Wend
 
 ' Check element type
 Dim elem As NotesJSONElement
-Set elem = nav.GetElementByPointer("/name")
+Set elem = nav.GetElementByName("name")
 Print elem.Type    ' JSON element type constant
 Print elem.IsString
 Print elem.IsNumber
@@ -139,6 +143,52 @@ Print elem.IsObject
 Print elem.IsBoolean
 Print elem.IsNull
 ```
+
+### DANGER: GetElementByName and Nothing
+
+`GetElementByName` returns `Nothing` if the field doesn't exist. Chaining `.Value` on `Nothing` crashes:
+
+```lotusscript
+' DANGEROUS — crashes if "name" doesn't exist in the JSON
+v = nav.GetElementByName("name").Value
+
+' SAFE — explicit Nothing check
+Dim elem As NotesJSONElement
+Set elem = nav.GetElementByName("name")
+If Not (elem Is Nothing) Then
+    v = elem.Value
+End If
+```
+
+### Safe JSON Field Utility
+
+A practical utility function that wraps `GetElementByName` with error handling — returns the value as a string or empty string if the field is missing, null, or any error occurs:
+
+```lotusscript
+%REM
+    Function getJSONfield
+    Description: Provide a JSON object and field name — returns value or empty string
+%END REM
+Function getJSONfield(obj As Variant, fld As String) As String
+    Dim result As String
+    On Error GoTo errtrap
+    result = CStr(obj.GetElementByName(fld).Value)
+endsub:
+    getJSONfield = result
+    Exit Function
+errtrap:
+    result = ""
+    Resume endsub
+End Function
+```
+
+Usage:
+```lotusscript
+Dim name As String
+name = getJSONfield(nav, "firstName")    ' Returns value or "" — never crashes
+```
+
+This pattern uses error handling as flow control — the `On Error GoTo errtrap` catches both `Nothing.Value` errors and `CStr` conversion failures, then `Resume endsub` jumps to the cleanup label to return empty string.
 
 ### NotesJSONObject
 
