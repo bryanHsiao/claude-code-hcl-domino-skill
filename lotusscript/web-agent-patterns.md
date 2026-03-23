@@ -238,7 +238,7 @@ Sub GetContact(session As NotesSession, db As NotesDatabase, unid As String)
 
     ' Build JSON response
     Dim nav As NotesJSONNavigator
-    Set nav = session.CreateJSONNavigator("{}")
+    Set nav = session.CreateJSONNavigator("")
     Dim root As NotesJSONObject
     Set root = nav.GetRootElement()
 
@@ -361,7 +361,7 @@ Sub ListContacts(session As NotesSession, db As NotesDatabase, webDoc As NotesDo
 
     ' Build JSON array response
     Dim nav As NotesJSONNavigator
-    Set nav = session.CreateJSONNavigator("{}")
+    Set nav = session.CreateJSONNavigator("")
     Dim root As NotesJSONObject
     Set root = nav.GetRootElement()
 
