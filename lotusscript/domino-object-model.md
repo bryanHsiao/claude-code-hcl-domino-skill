@@ -1,0 +1,762 @@
+# Domino Backend Object Model
+
+Reference for HCL Domino 14 backend LotusScript classes. **Backend classes only** — no NotesUI* classes.
+
+## Object Hierarchy
+
+```
+NotesSession
+├── NotesDatabase
+│   ├── NotesDocument
+│   │   ├── NotesItem
+│   │   ├── NotesRichTextItem (extends NotesItem)
+│   │   ├── NotesMIMEEntity
+│   │   └── NotesEmbeddedObject
+│   ├── NotesView
+│   │   ├── NotesViewEntry
+│   │   ├── NotesViewEntryCollection
+│   │   └── NotesViewNavigator
+│   ├── NotesDocumentCollection
+│   ├── NotesACL
+│   │   └── NotesACLEntry
+│   ├── NotesAgent
+│   ├── NotesForm
+│   ├── NotesOutline
+│   └── NotesReplication
+├── NotesDateTime
+├── NotesDateRange
+├── NotesLog
+├── NotesTimer
+├── NotesName
+├── NotesInternational
+├── NotesStream
+├── NotesJSONNavigator (v10+)
+├── NotesHTTPRequest (v10+)
+└── NotesQuery (v10+, DQL)
+```
+
+## NotesSession
+
+Entry point for all Domino operations. Always the first object created.
+
+```lotusscript
+Dim session As New NotesSession
+
+' Key properties
+session.UserName              ' Current user's canonical name (e.g., "CN=Scott Good/O=Org")
+session.CommonUserName        ' Common name only (e.g., "Scott Good")
+session.EffectiveUserName     ' Effective user (may differ with RunOnBehalfOf)
+session.NotesBuildVersion     ' Domino version number
+session.Platform              ' OS platform string
+session.CurrentDatabase       ' Database containing this code
+session.IsOnServer            ' True if running on server
+
+' Environment variables (stored in notes.ini or user's environment)
+session.GetEnvironmentString("varName", True)     ' True = system env
+session.SetEnvironmentVar "varName", "value"
+
+' Create objects
+Dim dt As New NotesDateTime("01/15/2026")
+Dim db As New NotesDatabase("ServerName", "path\database.nsf")
+
+' Access databases
+Set db = session.CurrentDatabase
+Set db = session.GetDatabase("ServerName", "path\database.nsf")
+Set db = session.GetDatabase("", "local.nsf")     ' Local database
+
+' Create names
+Dim nn As NotesName
+Set nn = session.CreateName("CN=Scott Good/O=Org")
+Print nn.Common          ' "Scott Good"
+Print nn.Abbreviated     ' "Scott Good/Org"
+
+' DocumentContext (web agents)
+Dim webDoc As NotesDocument
+Set webDoc = session.DocumentContext    ' CGI variables as document fields
+```
+
+## NotesDatabase
+
+Represents an NSF database file.
+
+```lotusscript
+Dim db As NotesDatabase
+
+' Open database
+Set db = session.CurrentDatabase                           ' This database
+Set db = session.GetDatabase("Server/Org", "path.nsf")    ' Specific database
+Set db = New NotesDatabase("Server/Org", "path.nsf")      ' Also opens
+
+' Check if open
+If Not db.IsOpen Then
+    Call db.Open("", "")    ' Try to open
+End If
+
+' Key properties
+db.Title                    ' Database title
+db.FileName                 ' Filename
+db.FilePath                 ' Full file path
+db.Server                   ' Server name
+db.ReplicaID                ' Replica ID
+db.TemplateName             ' Template name
+db.Size                     ' Size in bytes
+db.Created                  ' Creation date
+db.LastModified             ' Last modification date
+db.CurrentAccessLevel       ' Current user's access level (0-6)
+db.AllDocuments             ' NotesDocumentCollection of all docs
+
+' Get documents
+Dim doc As NotesDocument
+Set doc = db.GetDocumentByUNID("unique-id-string")
+Set doc = db.GetDocumentByID("note-id")
+Set doc = db.CreateDocument()
+
+' Get views
+Dim view As NotesView
+Set view = db.GetView("ViewName")
+
+' Full-text search (database must be FT indexed)
+Dim dc As NotesDocumentCollection
+Set dc = db.FTSearch("search query", maxDocs)
+' or with sorted results
+Set dc = db.FTSearch("search query", 0)    ' 0 = no limit
+
+' Search with formula
+Set dc = db.Search("@Contains(Status; ""Active"")", Nothing, 0)
+
+' Unprocessed documents (for agents)
+Set dc = db.UnprocessedDocuments
+
+' Access control
+Dim acl As NotesACL
+Set acl = db.ACL
+Dim level As Integer
+level = db.QueryAccess("CN=User Name/O=Org")
+
+' Create copy/replica
+Dim newDb As NotesDatabase
+Set newDb = db.CreateCopy("Server", "newpath.nsf")
+Set newDb = db.CreateReplica("Server", "replicapath.nsf")
+
+' Compact and update FT index
+Call db.Compact()
+Call db.UpdateFTIndex(True)    ' True = create if needed
+```
+
+### Access Level Constants
+| Constant | Value | Level |
+|----------|-------|-------|
+| `ACLLEVEL_NOACCESS` | 0 | No access |
+| `ACLLEVEL_DEPOSITOR` | 1 | Depositor |
+| `ACLLEVEL_READER` | 2 | Reader |
+| `ACLLEVEL_AUTHOR` | 3 | Author |
+| `ACLLEVEL_EDITOR` | 4 | Editor |
+| `ACLLEVEL_DESIGNER` | 5 | Designer |
+| `ACLLEVEL_MANAGER` | 6 | Manager |
+
+## NotesDocument
+
+Represents a single document (record) in a database.
+
+```lotusscript
+Dim doc As NotesDocument
+
+' Create new document
+Set doc = db.CreateDocument()
+doc.Form = "Contact"                               ' Set the form name
+
+' Set field values
+Call doc.ReplaceItemValue("FirstName", "Scott")     ' String
+Call doc.ReplaceItemValue("Age", 30)                ' Number
+Call doc.ReplaceItemValue("Active", "1")            ' Boolean-like (use "1"/"0")
+Call doc.ReplaceItemValue("Tags", arr)              ' Multi-value (array)
+
+' Get field values — RETURNS VARIANT ARRAY, always index (0)
+Dim firstName As String
+firstName = doc.GetItemValue("FirstName")(0)
+
+' Multi-value field — returns full array
+Dim tags As Variant
+tags = doc.GetItemValue("Tags")
+
+' Check field existence and type
+If doc.HasItem("FieldName") Then
+    Dim item As NotesItem
+    Set item = doc.GetFirstItem("FieldName")
+    Print item.Type    ' RICHTEXT=1, TEXT=1280, NUMBERS=768, DATETIMES=1024, etc.
+End If
+
+' Extended class syntax (shorthand — not always reliable, avoid for multi-value)
+firstName = doc.FirstName(0)    ' Same as GetItemValue("FirstName")(0)
+
+' Key properties
+doc.UniversalID          ' UNID — unique across replicas
+doc.NoteID               ' Note ID — unique within database
+doc.Created              ' Creation date
+doc.LastModified         ' Last modification date
+doc.Form                 ' Form name (shorthand for GetItemValue("Form")(0))
+doc.IsNewNote            ' True if not yet saved
+doc.IsResponse           ' True if response document
+doc.ParentDocumentUNID   ' UNID of parent (for response docs)
+doc.Authors              ' Array of author names
+doc.Size                 ' Document size in bytes
+
+' Save document
+Call doc.Save(True, False)     ' (force, createResponse)
+' True = save even if someone else modified
+' False = don't mark as response
+
+' Remove document
+Call doc.Remove(True)          ' True = force
+Call doc.RemovePermanently(True)  ' Bypass soft deletes
+
+' Compute with form (runs form validation/defaults)
+Call doc.ComputeWithForm(False, False)
+
+' Copy to another database
+Dim newDoc As NotesDocument
+Set newDoc = doc.CopyToDatabase(targetDb)
+
+' Make response
+Call doc.MakeResponse(parentDoc)
+
+' Render to RichText (for web — returns computed form as text)
+Call doc.RenderToRTItem(rtItem)
+
+' Remove an item (field)
+Call doc.RemoveItem("FieldName")
+
+' Check if field has a value
+If doc.GetItemValue("Status")(0) <> "" Then
+    ' field has value
+End If
+
+' GetFirstItem for more control
+Dim item As NotesItem
+Set item = doc.GetFirstItem("FieldName")
+If Not (item Is Nothing) Then
+    Print item.Text           ' String representation
+    Print item.Values         ' Array of values
+    Print item.Type           ' Data type constant
+End If
+```
+
+### Field Type Constants
+| Constant | Value | Type |
+|----------|-------|------|
+| `RICHTEXT` | 1 | Rich text |
+| `TEXT` | 1280 | Text |
+| `NUMBERS` | 768 | Number |
+| `DATETIMES` | 1024 | Date/time |
+| `READERS` | 1539 | Reader names |
+| `AUTHORS` | 1076 | Author names |
+| `NAMES` | 1074 | Names |
+| `ATTACHMENT` | 1084 | File attachment |
+
+## NotesView
+
+Represents a view or folder in a database. Views are pre-indexed lookups — much faster than searching.
+
+```lotusscript
+Dim view As NotesView
+Set view = db.GetView("AllContacts")
+
+' Key properties
+view.Name                    ' View name
+view.EntryCount              ' Number of entries
+view.IsFolder                ' True if folder
+view.Columns                 ' Array of NotesViewColumn
+
+' Get document by key (FAST lookup using view index)
+Dim doc As NotesDocument
+Set doc = view.GetDocumentByKey("SearchValue", True)    ' True = exact match
+' Multiple keys for multi-column lookup
+Set doc = view.GetDocumentByKey(Array("Key1", "Key2"), True)
+
+' Get all documents matching key
+Dim vec As NotesViewEntryCollection
+Set vec = view.GetAllEntriesByKey("SearchValue", True)
+
+' Navigate documents
+Set doc = view.GetFirstDocument()
+While Not (doc Is Nothing)
+    ' process doc
+    Set doc = view.GetNextDocument(doc)
+Wend
+
+' Refresh the view index
+Call view.Refresh()
+
+' Get all entries
+Set vec = view.AllEntries
+
+' FT search within view
+Dim count As Integer
+count = view.FTSearch("query", maxDocs)
+' Then iterate with GetFirstDocument/GetNextDocument
+
+' Column values (faster than opening documents)
+Dim entry As NotesViewEntry
+Dim nav As NotesViewNavigator
+Set nav = view.CreateViewNav()
+Set entry = nav.GetFirstEntry()
+While Not (entry Is Nothing)
+    Dim colVals As Variant
+    colVals = entry.ColumnValues    ' Array of column values
+    ' colVals(0) = first column, colVals(1) = second, etc.
+    Set entry = nav.GetNextEntry(entry)
+Wend
+```
+
+**Performance tip:** Use `view.GetDocumentByKey()` for lookups — it uses the view index and is much faster than `db.Search()` or `db.FTSearch()` for key-based retrieval.
+
+## NotesViewEntry and NotesViewEntryCollection
+
+```lotusscript
+' Entry types
+entry.IsDocument       ' True if document entry
+entry.IsCategory       ' True if category entry
+entry.IsTotal          ' True if total entry
+
+' Access document from entry
+Set doc = entry.Document
+
+' Column values without opening document (fast)
+Dim values As Variant
+values = entry.ColumnValues
+
+' Collection operations
+Dim vec As NotesViewEntryCollection
+Set vec = view.AllEntries
+Print vec.Count
+
+' Iterate collection
+Set entry = vec.GetFirstEntry()
+While Not (entry Is Nothing)
+    ' process
+    Set entry = vec.GetNextEntry(entry)
+Wend
+
+' Stamp all (bulk update — very fast)
+Call vec.StampAll("Status", "Processed")
+
+' Remove all from database
+Call vec.RemoveAll(True)
+```
+
+## NotesViewNavigator
+
+More efficient than document-by-document iteration for large views.
+
+```lotusscript
+Dim nav As NotesViewNavigator
+
+' Create navigators
+Set nav = view.CreateViewNav()                    ' All entries
+Set nav = view.CreateViewNavFrom(entry)           ' From specific entry
+Set nav = view.CreateViewNavFromCategory("cat")   ' From category
+Set nav = view.CreateViewNavMaxLevel(0)           ' Top level only
+
+' Navigation
+Set entry = nav.GetFirstEntry()
+Set entry = nav.GetNextEntry(entry)
+Set entry = nav.GetPrevEntry(entry)
+Set entry = nav.GetLastEntry()
+Set entry = nav.GetNthEntry(5)                    ' 5th entry
+Set entry = nav.GetFirstDocument()
+Set entry = nav.GetNextDocument(entry)
+
+' Category navigation
+Set entry = nav.GetNextCategory(entry)
+Set entry = nav.GetPrevCategory(entry)
+
+' Siblings
+Set entry = nav.GetNextSibling(entry)
+Set entry = nav.GetPrevSibling(entry)
+
+' Children
+Set entry = nav.GetChild(entry)
+Set entry = nav.GetParent(entry)
+
+' Count
+Print nav.Count
+```
+
+## NotesDocumentCollection
+
+A collection of documents from searches or other operations.
+
+```lotusscript
+Dim dc As NotesDocumentCollection
+
+' Get from search
+Set dc = db.FTSearch("query", 0)
+Set dc = db.Search("@Contains(Status; ""Active"")", Nothing, 0)
+
+' Properties
+dc.Count                    ' Number of documents
+
+' Iterate
+Set doc = dc.GetFirstDocument()
+While Not (doc Is Nothing)
+    ' process doc
+    Set doc = dc.GetNextDocument(doc)
+Wend
+
+' Note: If modifying/deleting documents during iteration, use a different pattern:
+Set doc = dc.GetFirstDocument()
+While Not (doc Is Nothing)
+    Dim nextDoc As NotesDocument
+    Set nextDoc = dc.GetNextDocument(doc)
+    Call doc.Remove(True)    ' Safe because we already got next
+    Set doc = nextDoc
+Wend
+
+' Bulk operations (fast)
+Call dc.StampAll("Status", "Archived")
+Call dc.RemoveAll(True)
+
+' Add/remove documents
+Call dc.AddDocument(doc)
+Call dc.DeleteDocument(doc)
+
+' Get specific document
+Set doc = dc.GetNthDocument(5)    ' 1-based index!
+```
+
+## NotesItem
+
+Represents a single field on a document.
+
+```lotusscript
+Dim item As NotesItem
+Set item = doc.GetFirstItem("FieldName")
+
+' Properties
+item.Name                ' Field name
+item.Text                ' String representation of value
+item.Type                ' Data type constant
+item.Values              ' Array of values
+item.DateTimeValue       ' NotesDateTime value (for date fields)
+item.ValueLength         ' Length of value in bytes
+item.IsReaders           ' True if Readers field
+item.IsAuthors           ' True if Authors field
+item.IsNames             ' True if Names field
+item.IsEncrypted         ' True if encrypted
+item.IsSummary           ' True if summary (appears in views)
+item.IsSigned            ' True if signed
+
+' Create/modify items
+Set item = doc.ReplaceItemValue("Field", "Value")
+item.IsReaders = True     ' Make it a Readers field
+item.IsAuthors = True     ' Make it an Authors field
+item.IsNames = True       ' Make it a Names field
+item.IsSummary = True     ' Must be True to appear in views
+
+' Multiple values
+Dim values(2) As String
+values(0) = "Value1"
+values(1) = "Value2"
+values(2) = "Value3"
+Call doc.ReplaceItemValue("MultiField", values)
+
+' Append to multi-value
+Set item = doc.GetFirstItem("Tags")
+Call item.AppendToTextList("NewTag")
+Call doc.Save(True, False)
+
+' Copy item to another document
+Call item.CopyItemToDocument(targetDoc, "NewFieldName")
+
+' Remove item
+Call doc.RemoveItem("FieldName")
+```
+
+## NotesRichTextItem
+
+Extends NotesItem for rich text content. Cannot be read with `GetItemValue`.
+
+```lotusscript
+' Create rich text field
+Dim rt As NotesRichTextItem
+Set rt = doc.CreateRichTextItem("Body")
+
+' Add content
+Call rt.AppendText("Hello World")
+Call rt.AddNewLine(2)                     ' Add line breaks
+Call rt.AppendText("Second paragraph")
+
+' Formatting
+Dim style As NotesRichTextStyle
+Set style = session.CreateRichTextStyle()
+style.Bold = True
+style.FontSize = 14
+Call rt.AppendStyle(style)
+Call rt.AppendText("Bold text")
+
+' Reset style
+style.Bold = False
+style.FontSize = 10
+Call rt.AppendStyle(style)
+
+' Embed objects and attachments
+Call rt.EmbedObject(EMBED_ATTACHMENT, "", "c:\files\doc.pdf", "doc.pdf")
+
+' Read existing rich text
+Set rt = doc.GetFirstItem("Body")    ' Must cast from NotesItem
+If Not (rt Is Nothing) Then
+    Print rt.GetUnformattedText()     ' Plain text content
+End If
+
+' Attach file to existing rich text field
+Set rt = doc.GetFirstItem("Body")
+Call rt.EmbedObject(EMBED_ATTACHMENT, "", filePath)
+Call doc.Save(True, False)
+
+' Get embedded objects
+Dim obj As NotesEmbeddedObject
+ForAll o In rt.EmbeddedObjects
+    Set obj = o
+    Print obj.Name
+    Print obj.Source
+    Print obj.Type    ' EMBED_ATTACHMENT, EMBED_OBJECT, EMBED_OBJECTLINK
+    Call obj.ExtractFile("c:\temp\" & obj.Source)    ' Save to disk
+End ForAll
+```
+
+## NotesDateTime
+
+Handles dates and times. Use instead of native LotusScript date functions for Domino fields.
+
+```lotusscript
+' Create
+Dim dt As New NotesDateTime("01/15/2026 10:30:00 AM")
+Dim dt2 As New NotesDateTime("")
+Call dt2.SetNow
+
+' From document field
+Dim dt3 As NotesDateTime
+Set dt3 = doc.GetFirstItem("DateField").DateTimeValue
+
+' Properties
+dt.LocalTime          ' "01/15/2026 10:30:00 AM" (local format)
+dt.GMTTime            ' GMT representation
+dt.DateOnly           ' "01/15/2026"
+dt.TimeOnly           ' "10:30:00 AM"
+dt.LSLocalTime        ' LotusScript date/time value
+dt.LSGMTTime          ' LotusScript GMT value
+dt.TimeZone           ' Time zone number
+dt.IsDST              ' True if daylight saving time
+
+' Modify
+Call dt.AdjustYear(1)         ' Add 1 year
+Call dt.AdjustMonth(3)        ' Add 3 months
+Call dt.AdjustDay(-7)         ' Subtract 7 days
+Call dt.AdjustHour(2)
+Call dt.AdjustMinute(30)
+Call dt.AdjustSecond(0)
+
+' Compare
+Dim diff As Integer
+diff = dt.TimeDifference(dt2)    ' Difference in seconds
+' Returns Long — positive if dt is later than dt2
+
+' Convert to text
+Dim dateStr As String
+dateStr = dt.LocalTime
+
+' Store in document
+Call doc.ReplaceItemValue("EventDate", dt)
+Call doc.Save(True, False)
+```
+
+## NotesDateRange
+
+Represents a range of dates.
+
+```lotusscript
+Dim dr As NotesDateRange
+Set dr = session.CreateDateRange()
+
+Dim startDt As New NotesDateTime("01/01/2026")
+Dim endDt As New NotesDateTime("12/31/2026")
+
+Set dr.StartDateTime = startDt
+Set dr.EndDateTime = endDt
+
+' Use in searches
+Set dc = db.Search("@IsMember(EventDate; range)", Nothing, 0)
+```
+
+## NotesName
+
+Parses and formats Domino hierarchical names.
+
+```lotusscript
+Dim nn As NotesName
+Set nn = session.CreateName("CN=Scott Good/OU=Dev/O=Org")
+
+nn.Canonical        ' "CN=Scott Good/OU=Dev/O=Org"
+nn.Abbreviated      ' "Scott Good/Dev/Org"
+nn.Common            ' "Scott Good"
+nn.Given             ' "Scott" (if person name)
+nn.Surname           ' "Good" (if person name)
+nn.Organization      ' "Org"
+nn.OrgUnit1          ' "Dev"
+nn.IsHierarchical    ' True
+
+' Useful for comparing user names
+Dim currentUser As NotesName
+Set currentUser = session.CreateName(session.UserName)
+If currentUser.Abbreviated = nn.Abbreviated Then
+    ' Same user
+End If
+```
+
+## NotesACL and NotesACLEntry
+
+Access Control List management.
+
+```lotusscript
+Dim acl As NotesACL
+Set acl = db.ACL
+
+' Get entry
+Dim entry As NotesACLEntry
+Set entry = acl.GetEntry("CN=Scott Good/O=Org")
+If Not (entry Is Nothing) Then
+    Print entry.Level    ' Access level (0-6)
+    Print entry.Roles    ' Array of roles
+End If
+
+' Check specific role
+Dim roles As Variant
+roles = entry.Roles
+Dim hasRole As Boolean
+ForAll r In roles
+    If r = "[Admin]" Then hasRole = True
+End ForAll
+
+' Create entry
+Set entry = acl.CreateACLEntry("CN=New User/O=Org", ACLLEVEL_AUTHOR)
+Call entry.EnableRole("[Editor]")
+Call acl.Save()
+
+' Get first/next for iteration
+Set entry = acl.GetFirstEntry()
+While Not (entry Is Nothing)
+    Print entry.Name & " = " & entry.Level
+    Set entry = acl.GetNextEntry(entry)
+Wend
+```
+
+## NotesAgent
+
+Represents a Domino agent (scheduled or triggered code).
+
+```lotusscript
+Dim agent As NotesAgent
+
+' Current agent
+Set agent = session.CurrentAgent
+
+' Properties
+agent.Name                  ' Agent name
+agent.Owner                 ' Owner name
+agent.LastRun               ' Last run date/time
+agent.IsEnabled             ' True if enabled
+agent.ServerName            ' Server it runs on
+agent.CommonOwner           ' Owner common name
+agent.Comment               ' Agent comment
+agent.HasRunSinceModified   ' True if run since last modification
+
+' Run another agent
+Dim otherAgent As NotesAgent
+Set otherAgent = db.GetAgent("AgentName")
+Call otherAgent.Run()                        ' Run now
+Call otherAgent.RunOnServer()                 ' Run on server
+Call otherAgent.Run("parameter")             ' Pass NoteID as parameter
+
+' Get parameter document (when called with Run("noteID"))
+Dim paramDocID As String
+paramDocID = session.CurrentAgent.ParameterDocID
+If paramDocID <> "" Then
+    Set doc = db.GetDocumentByID(paramDocID)
+End If
+```
+
+## NotesLog
+
+For logging agent activity.
+
+```lotusscript
+Dim log As New NotesLog("AgentName")
+
+' Log to a database
+Call log.OpenNotesLog("", "log.nsf")
+
+' Log to a file (server file system)
+Call log.OpenFileLog("c:\logs\agent.log")
+
+' Log to mail
+Call log.OpenMailLog("admin@org.com", "Agent Report")
+
+' Write log entries
+Call log.LogAction("Processing started")
+Call log.LogError(Err, Error$)
+
+' Close
+Call log.Close()
+```
+
+## NotesStream
+
+For reading and writing byte streams (files, data).
+
+```lotusscript
+Dim stream As NotesStream
+Set stream = session.CreateStream()
+
+' Open file
+Call stream.Open("c:\data\file.txt", "UTF-8")
+
+' Read
+Dim content As String
+content = stream.ReadText()              ' Read all
+content = stream.ReadText(STMREAD_LINE)  ' Read one line
+
+' Write
+Call stream.WriteText("Hello World")
+Call stream.WriteText("Line 2", EOL_CRLF)    ' With line ending
+
+' Position
+stream.Position = 0                       ' Reset to beginning
+Print stream.Bytes                        ' Total bytes
+
+' Truncate
+Call stream.Truncate()
+
+' Close
+Call stream.Close()
+```
+
+## Domino Design Elements (Non-Class Reference)
+
+Understanding Domino's design structure is essential even when only coding in LotusScript:
+
+| Element | Purpose |
+|---------|---------|
+| **Form** | Defines document structure (fields, layout, validation). Every document has a Form field. |
+| **Subform** | Reusable form component embedded in forms. |
+| **View** | Indexed display of documents, filtered/sorted by selection formula and columns. |
+| **Folder** | Like a view, but documents are manually added/removed. |
+| **Page** | Static content display (HTML, text). |
+| **Agent** | Executable code (LotusScript, Java, Formula). Can be scheduled, triggered, or web-invoked. |
+| **Script Library** | Shared code (LotusScript or Java) reusable across agents and events. |
+| **Outline** | Navigation structure for the application. |
+| **Frameset** | Layout container (legacy — use HTML/CSS instead for web). |
+| **Shared Field** | Field definition reusable across forms. |
+| **Database Script** | Code that runs on database events (Open, Close, etc.). |
+| **XPage** | Server-side JSF-based web UI (Java/JavaScript — separate from LotusScript). |
+
+**Key concept:** Forms define what fields a document can have, but documents are stored as field-value pairs independent of forms. A document's `Form` field determines which form renders it. You can create documents in LotusScript without a form and add any fields you want.

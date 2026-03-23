@@ -1,0 +1,422 @@
+# Domino Modern Features (v10-14)
+
+Features added in Domino 10 through 14 that are especially useful for web application development.
+
+## DQL — Domino Query Language (v10+)
+
+DQL provides SQL-like querying for Domino databases. Much more powerful and readable than formula-based searches.
+
+### Basic DQL Syntax
+
+```
+Form = 'Contact' and Status = 'Active'
+Form = 'Invoice' and Amount > 1000
+FirstName = 'Scott' or LastName = 'Good'
+City in ('Austin', 'Dallas', 'Houston')
+@Created > @dt('2025-01-01T00:00:00Z')
+Form = 'Task' and !Status = 'Closed'
+```
+
+### DQL Operators
+| Operator | Description | Example |
+|----------|-------------|---------|
+| `=` | Equals | `Status = 'Active'` |
+| `>`, `<`, `>=`, `<=` | Comparison | `Amount > 1000` |
+| `!=`, `!` (prefix) | Not equals | `!Status = 'Closed'` |
+| `in` | In list | `State in ('TX', 'CA')` |
+| `and`, `or` | Logical | `A = '1' and B = '2'` |
+| `contains` | FT search term | `Body contains 'keyword'` |
+
+### DQL Built-in Functions
+| Function | Purpose | Example |
+|----------|---------|---------|
+| `@Created` | Document creation date | `@Created > @dt('...')` |
+| `@Modified` | Last modified date | `@Modified > @dt('...')` |
+| `@DocumentUniqueID` | UNID | `@DocumentUniqueID = 'ABC...'` |
+| `@dt('...')` | Date literal (ISO 8601) | `@dt('2025-06-15T00:00:00Z')` |
+| `@ModifiedInThisFile` | Modified in this replica | |
+| `@NoteID` | Note ID | |
+| `all` | All documents | `all` |
+
+### Using DQL in LotusScript
+
+```lotusscript
+Dim session As New NotesSession
+Dim db As NotesDatabase
+Set db = session.CurrentDatabase
+
+' Create DQL query
+Dim query As String
+query = "Form = 'Contact' and Status = 'Active' and City = 'Austin'"
+
+' Execute with NotesQuery (basic)
+Dim nq As NotesQuery
+Set nq = db.CreateQuery()
+Dim dc As NotesDocumentCollection
+Set dc = nq.Execute(query)
+
+' Iterate results
+Dim doc As NotesDocument
+Set doc = dc.GetFirstDocument()
+While Not (doc Is Nothing)
+    Print doc.GetItemValue("FullName")(0)
+    Set doc = dc.GetNextDocument(doc)
+Wend
+```
+
+### NotesQueryResultsProcessor (v10+)
+
+For sorted, paginated, and column-selected DQL results — essential for web APIs.
+
+```lotusscript
+Dim qrp As NotesQueryResultsProcessor
+Set qrp = db.CreateQueryResultsProcessor()
+
+' Add column definitions (what to return)
+Call qrp.AddColumn("FullName")              ' Document field
+Call qrp.AddColumn("Email")
+Call qrp.AddColumn("Created", "", "created", SORT_ASCENDING)  ' With sort
+Call qrp.AddColumn("Amount", "", "amount", SORT_DESCENDING)
+
+' Execute DQL query
+Dim query As String
+query = "Form = 'Contact' and Status = 'Active'"
+Dim dc As NotesDocumentCollection
+Dim nq As NotesQuery
+Set nq = db.CreateQuery()
+Set dc = nq.Execute(query)
+
+' Process results into JSON
+Dim nav As NotesJSONNavigator
+Set nav = qrp.ExecuteToJSON(dc, 50)    ' Max 50 results
+
+' Output as JSON string
+Dim jsonStream As NotesStream
+Set jsonStream = session.CreateStream()
+Call nav.Stringify(jsonStream)
+Print jsonStream.ReadText()
+```
+
+## JSON Classes (v10+)
+
+Native JSON handling — critical for web APIs.
+
+### NotesJSONNavigator
+
+Parse and navigate JSON.
+
+```lotusscript
+Dim session As New NotesSession
+
+' Parse JSON string
+Dim nav As NotesJSONNavigator
+Set nav = session.CreateJSONNavigator(|{"name": "Scott", "age": 30, "tags": ["admin", "dev"]}|)
+
+' Get values by path
+Dim name As String
+name = nav.GetElementByPointer("/name").Value        ' "Scott"
+Dim age As Integer
+age = nav.GetElementByPointer("/age").Value           ' 30
+
+' Navigate arrays
+Dim tagsArr As NotesJSONArray
+Set tagsArr = nav.GetElementByPointer("/tags").Value
+Dim tag As NotesJSONElement
+Set tag = tagsArr.GetFirstElement()
+While Not (tag Is Nothing)
+    Print tag.Value    ' "admin", then "dev"
+    Set tag = tagsArr.GetNextElement(tag)
+Wend
+
+' Check element type
+Dim elem As NotesJSONElement
+Set elem = nav.GetElementByPointer("/name")
+Print elem.Type    ' JSON element type constant
+Print elem.IsString
+Print elem.IsNumber
+Print elem.IsArray
+Print elem.IsObject
+Print elem.IsBoolean
+Print elem.IsNull
+```
+
+### NotesJSONObject
+
+Build JSON programmatically.
+
+```lotusscript
+Dim nav As NotesJSONNavigator
+Set nav = session.CreateJSONNavigator("{}")
+
+' Build JSON object
+Dim root As NotesJSONObject
+Set root = nav.GetRootElement()
+
+' Add values
+Call root.AppendElement("name", "Scott Good")
+Call root.AppendElement("email", "scott@example.com")
+Call root.AppendElement("age", 30)
+Call root.AppendElement("active", True)
+
+' Add nested object
+Dim addressObj As NotesJSONObject
+Set addressObj = root.AppendObjectElement("address")
+Call addressObj.AppendElement("city", "Austin")
+Call addressObj.AppendElement("state", "TX")
+
+' Add array
+Dim tagsArr As NotesJSONArray
+Set tagsArr = root.AppendArrayElement("tags")
+Call tagsArr.AppendElement("admin")
+Call tagsArr.AppendElement("developer")
+
+' Output as string
+Dim stream As NotesStream
+Set stream = session.CreateStream()
+Call nav.Stringify(stream)
+stream.Position = 0
+Dim jsonString As String
+jsonString = stream.ReadText()
+' Result: {"name":"Scott Good","email":"scott@example.com","age":30,"active":true,"address":{"city":"Austin","state":"TX"},"tags":["admin","developer"]}
+```
+
+### Document to JSON Pattern
+
+```lotusscript
+Function DocToJSON(doc As NotesDocument) As String
+    Dim session As New NotesSession
+    Dim nav As NotesJSONNavigator
+    Set nav = session.CreateJSONNavigator("{}")
+
+    Dim root As NotesJSONObject
+    Set root = nav.GetRootElement()
+
+    Call root.AppendElement("unid", doc.UniversalID)
+    Call root.AppendElement("form", doc.GetItemValue("Form")(0))
+    Call root.AppendElement("created", CStr(doc.Created))
+    Call root.AppendElement("modified", CStr(doc.LastModified))
+
+    ' Add document fields
+    Call root.AppendElement("firstName", doc.GetItemValue("FirstName")(0))
+    Call root.AppendElement("lastName", doc.GetItemValue("LastName")(0))
+    Call root.AppendElement("email", doc.GetItemValue("Email")(0))
+
+    Dim stream As NotesStream
+    Set stream = session.CreateStream()
+    Call nav.Stringify(stream)
+    stream.Position = 0
+    DocToJSON = stream.ReadText()
+End Function
+```
+
+### JSON Array of Documents Pattern
+
+```lotusscript
+Function CollectionToJSON(dc As NotesDocumentCollection) As String
+    Dim session As New NotesSession
+    Dim nav As NotesJSONNavigator
+    Set nav = session.CreateJSONNavigator("[]")
+
+    Dim arr As NotesJSONArray
+    Set arr = nav.GetRootElement()
+
+    Dim doc As NotesDocument
+    Set doc = dc.GetFirstDocument()
+    While Not (doc Is Nothing)
+        Dim obj As NotesJSONObject
+        Set obj = arr.AppendObjectElement()
+        Call obj.AppendElement("unid", doc.UniversalID)
+        Call obj.AppendElement("name", doc.GetItemValue("FullName")(0))
+        Call obj.AppendElement("email", doc.GetItemValue("Email")(0))
+        Set doc = dc.GetNextDocument(doc)
+    Wend
+
+    Dim stream As NotesStream
+    Set stream = session.CreateStream()
+    Call nav.Stringify(stream)
+    stream.Position = 0
+    CollectionToJSON = stream.ReadText()
+End Function
+```
+
+## NotesHTTPRequest (v10+)
+
+Make outbound HTTP requests from LotusScript — for calling external APIs.
+
+```lotusscript
+Dim session As New NotesSession
+Dim http As NotesHTTPRequest
+Set http = session.CreateHTTPRequest()
+
+' Set headers
+Call http.SetHeaderField("Content-Type", "application/json")
+Call http.SetHeaderField("Authorization", "Bearer " & apiToken)
+
+' GET request
+Dim response As String
+response = http.Get("https://api.example.com/data")
+
+' Check response
+Print http.ResponseCode          ' 200, 404, etc.
+Print http.ResponseHeaders       ' Response headers
+
+' POST request
+Dim postBody As String
+postBody = |{"name": "Scott", "email": "scott@example.com"}|
+response = http.Post("https://api.example.com/contacts", postBody)
+
+' PUT request
+response = http.Put("https://api.example.com/contacts/123", putBody)
+
+' DELETE request
+response = http.Delete_("https://api.example.com/contacts/123")
+
+' Handle response
+If http.ResponseCode = 200 Then
+    ' Parse JSON response
+    Dim nav As NotesJSONNavigator
+    Set nav = session.CreateJSONNavigator(response)
+    ' ... navigate response
+Else
+    Print "Error: " & http.ResponseCode
+End If
+
+' Timeout and SSL settings
+http.TimeoutSec = 30
+http.PreferJavaHTTP = True       ' Use Java HTTP stack (more reliable)
+```
+
+**Note:** `Delete` is a reserved word in LotusScript, so the method is `Delete_` (with underscore).
+
+## LS2J — Calling Java from LotusScript
+
+Access Java classes and methods from LotusScript. Useful for functionality not available in LS.
+
+```lotusscript
+UseLSX "*javacon"    ' Must be at module level
+
+Sub Initialize
+    Dim js As New JavaSession
+
+    ' Access a Java class
+    Dim jClass As JavaClass
+    Set jClass = js.GetClass("java.lang.System")
+
+    ' Call static method
+    Dim currentTime As JavaObject
+    Set currentTime = jClass.currentTimeMillis()
+
+    ' Work with Java strings
+    Dim strClass As JavaClass
+    Set strClass = js.GetClass("java.lang.String")
+    Dim jStr As JavaObject
+    Set jStr = strClass.CreateObject("(Ljava/lang/String;)V", "Hello from Java")
+    Print jStr.toString()
+
+    ' Access custom Java class (must be in classpath)
+    Dim myClass As JavaClass
+    Set myClass = js.GetClass("com.example.MyHelper")
+    Dim helper As JavaObject
+    Set helper = myClass.CreateObject("()V")    ' Call no-arg constructor
+    Dim result As String
+    result = helper.processData("input")
+
+    ' Java error handling
+    On Error GoTo JavaError
+    ' ... Java calls ...
+    Exit Sub
+
+JavaError:
+    Dim jErr As JavaError
+    Set jErr = js.GetLastJavaError()
+    If Not (jErr Is Nothing) Then
+        Print "Java error: " & jErr.errorMsg
+    End If
+    Resume Next
+End Sub
+```
+
+### Common LS2J Use Cases
+- **UUID generation:** `java.util.UUID.randomUUID()`
+- **Base64 encoding:** `java.util.Base64`
+- **Regex:** `java.util.regex.Pattern` / `Matcher`
+- **HTTP (if NotesHTTPRequest insufficient):** Java HTTP libraries
+- **File operations:** `java.io.File`, `java.nio.file`
+- **Hashing:** `java.security.MessageDigest`
+
+## MIME Handling
+
+For working with email bodies, HTML content, and multipart content.
+
+```lotusscript
+' Enable MIME processing
+session.ConvertMIME = False    ' IMPORTANT: Disable auto-conversion to RichText
+
+' Read MIME content from document
+Dim mime As NotesMIMEEntity
+Set mime = doc.GetMIMEEntity("Body")
+
+If Not (mime Is Nothing) Then
+    ' Get content type
+    Print mime.ContentType          ' "text"
+    Print mime.ContentSubType       ' "html"
+
+    ' Get content as string
+    Dim stream As NotesStream
+    Set stream = session.CreateStream()
+    Call mime.GetContentAsText(stream)
+    stream.Position = 0
+    Dim htmlContent As String
+    htmlContent = stream.ReadText()
+
+    ' Navigate multipart MIME
+    If mime.ContentType = "multipart" Then
+        Dim child As NotesMIMEEntity
+        Set child = mime.GetFirstChildEntity()
+        While Not (child Is Nothing)
+            Print child.ContentType & "/" & child.ContentSubType
+            Set child = child.GetNextSibling()
+        Wend
+    End If
+End If
+
+' Create MIME content (e.g., HTML email body)
+Dim mimeBody As NotesMIMEEntity
+Set mimeBody = doc.CreateMIMEEntity("Body")
+
+Dim header As NotesMIMEHeader
+Set header = mimeBody.CreateHeader("Content-Type")
+Call header.SetHeaderVal("text/html; charset=UTF-8")
+
+Dim bodyStream As NotesStream
+Set bodyStream = session.CreateStream()
+Call bodyStream.WriteText(|<html><body><h1>Hello</h1></body></html>|)
+Call mimeBody.SetContentFromText(bodyStream, "text/html; charset=UTF-8", ENC_NONE)
+
+Call doc.Save(True, False)
+
+' Re-enable MIME conversion
+session.ConvertMIME = True
+```
+
+**Critical:** Set `session.ConvertMIME = False` before working with MIME, and restore it after. Otherwise Domino auto-converts MIME to RichText, losing fidelity.
+
+## NotesRichTextRange (for searching/replacing in RichText)
+
+```lotusscript
+Dim rt As NotesRichTextItem
+Set rt = doc.GetFirstItem("Body")
+
+Dim rtr As NotesRichTextRange
+Set rtr = rt.CreateRange()
+
+' Find text
+Dim count As Long
+count = rtr.FindAndReplace("old text", "new text", RT_REPL_ALL)
+
+Call doc.Save(True, False)
+```
+
+## Server-Side JavaScript (SSJS) Note
+
+While Domino supports SSJS through XPages, this skill focuses on LotusScript. For Gigbuilder's web frontend, JavaScript runs in the browser and communicates with LotusScript agents via HTTP. The agents return JSON using the patterns above.
