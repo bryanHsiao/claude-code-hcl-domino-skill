@@ -374,20 +374,37 @@ Set nav = view.CreateViewNavMaxLevel(0)    ' Top level only
 
 A `NotesViewEntry` represents a single row in a view. A `NotesViewEntryCollection` is a set of entries that preserves view sort order — unlike `NotesDocumentCollection` which is unsorted.
 
-```lotusscript
-' --- NotesViewEntry ---
+### NotesViewEntry Properties
 
-' Entry types
+```lotusscript
+' Entry type
 entry.IsDocument       ' True if document entry
 entry.IsCategory       ' True if category entry
-entry.IsTotal          ' True if total entry
+entry.IsTotal          ' True if total/subtotal entry
+entry.IsConflict       ' True if replication/save conflict
+entry.IsValid          ' True if entry is valid
 
 ' Access document from entry
 Set doc = entry.Document
+entry.UniversalID      ' UNID of the associated document
+entry.NoteID           ' Note ID prefixed with "NT"
 
 ' Column values without opening document (fast)
 Dim values As Variant
 values = entry.ColumnValues    ' Array: (0) = first column, (1) = second, etc.
+
+' Hierarchy info
+entry.ChildCount       ' Number of immediate children
+entry.DescendantCount  ' Number of all descendants (children, grandchildren, etc.)
+entry.SiblingCount     ' Number of siblings at same level
+entry.IndentLevel      ' Indent level in the view hierarchy
+
+' Position in view hierarchy (e.g., "2.3" = 3rd child of 2nd entry)
+Dim pos As String
+pos = entry.GetPosition(".")
+
+' Full-text search relevance
+entry.FTSearchScore    ' Score if retrieved via FT search
 
 ' --- NotesViewEntryCollection ---
 
