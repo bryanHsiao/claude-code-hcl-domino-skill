@@ -495,7 +495,7 @@ Call dc.FTSearch("narrowing query", 0)
 
 ## NotesItem
 
-Represents a single field on a document.
+Represents a single field (item) on a document. Most field access is done through `doc.GetItemValue` and `doc.ReplaceItemValue` — use `NotesItem` when you need more control over the field properties or multi-value operations.
 
 ```lotusscript
 Dim item As NotesItem
@@ -505,22 +505,22 @@ Set item = doc.GetFirstItem("FieldName")
 item.Name                ' Field name
 item.Text                ' String representation of value
 item.Type                ' Data type constant
-item.Values              ' Array of values
+item.Values              ' Array of values (read-write)
 item.DateTimeValue       ' NotesDateTime value (for date fields)
 item.ValueLength         ' Length of value in bytes
-item.IsReaders           ' True if Readers field
-item.IsAuthors           ' True if Authors field
-item.IsNames             ' True if Names field
-item.IsEncrypted         ' True if encrypted
-item.IsSummary           ' True if summary (appears in views)
-item.IsSigned            ' True if signed
+item.LastModified        ' Date/time item was last modified
+item.IsReaders           ' True if Readers field (read-write)
+item.IsAuthors           ' True if Authors field (read-write)
+item.IsNames             ' True if Names field (read-write)
+item.IsEncrypted         ' True if encrypted (read-write)
+item.IsProtected         ' True if Editor access required to modify (read-write)
+item.Parent              ' The NotesDocument containing this item
 
 ' Create/modify items
 Set item = doc.ReplaceItemValue("Field", "Value")
 item.IsReaders = True     ' Make it a Readers field
 item.IsAuthors = True     ' Make it an Authors field
 item.IsNames = True       ' Make it a Names field
-item.IsSummary = True     ' Must be True to appear in views
 
 ' Multiple values
 Dim values(2) As String
@@ -529,16 +529,22 @@ values(1) = "Value2"
 values(2) = "Value3"
 Call doc.ReplaceItemValue("MultiField", values)
 
-' Append to multi-value
+' Append to multi-value text list (max 64KB total)
 Set item = doc.GetFirstItem("Tags")
 Call item.AppendToTextList("NewTag")
 Call doc.Save(True, False)
+
+' Check if a value exists in a multi-value item
+If item.Contains("admin") Then
+    ' "admin" is one of the item's values
+End If
 
 ' Copy item to another document
 Call item.CopyItemToDocument(targetDoc, "NewFieldName")
 
 ' Remove item
-Call doc.RemoveItem("FieldName")
+Call item.Remove()              ' Remove via item object
+Call doc.RemoveItem("FieldName")  ' Remove via document
 ```
 
 ## NotesRichTextItem
