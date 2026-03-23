@@ -240,6 +240,106 @@ Set stream = session.CreateStream()
 Call nav.Stringify(stream)           ' Stringify does not take parameters
 ```
 
+### NotesJSONArray
+
+Represents a JSON array. Retrieved from a navigator/object via `GetElementByName` or created via `AppendArray`.
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Size` | Long | Number of elements in the array |
+
+#### Methods
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `GetFirstElement()` | NotesJSONElement | First element in the array |
+| `GetNextElement(element)` | NotesJSONElement | Next element after the given one |
+| `GetNthElement(index [, SuppressErrors])` | NotesJSONElement | Element by position (**1-based**). SuppressErrors (v14.5.1+) returns Nothing instead of error |
+| `AppendElement(value)` | NotesJSONElement | Append a scalar value (String/Integer/Long/Double/Boolean) |
+| `AppendArray()` | NotesJSONArray | Append a nested array |
+| `AppendObject()` | NotesJSONObject | Append an object — **no parameters** |
+| `Copy(sourceArray)` | | Copy all elements from another NotesJSONArray (v14.5.1+) |
+
+```lotusscript
+' Read an array from JSON
+Dim arr As NotesJSONArray
+Set arr = nav.GetElementByName("tags").Value
+
+' Iterate
+Dim el As NotesJSONElement
+Set el = arr.GetFirstElement()
+While Not (el Is Nothing)
+    Print el.Value
+    Set el = arr.GetNextElement(el)
+Wend
+
+' By index (1-based)
+Set el = arr.GetNthElement(1, True)    ' SuppressErrors
+
+' Build an array
+Dim newArr As NotesJSONArray
+Set newArr = nav.AppendArray("items")
+Call newArr.AppendElement("value1")
+Call newArr.AppendElement("value2")
+
+' Append objects into an array (common for record sets)
+Dim obj As NotesJSONObject
+Set obj = newArr.AppendObject()         ' No parameters!
+Call obj.AppendElement("Scott", "name")
+```
+
+### NotesJSONElement
+
+Represents a single JSON value. Returned by `GetElementByName`, `GetElementByPointer`, `GetFirstElement`, etc.
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Value` | Variant | The element's value — type depends on JSON content |
+| `Name` | String | The element's property name (empty for array elements) |
+| `Type` | Long | Data type constant |
+| `IsString` | Boolean | True if string value |
+| `IsNumber` | Boolean | True if numeric value |
+| `IsArray` | Boolean | True if JSON array |
+| `IsObject` | Boolean | True if JSON object |
+| `IsBoolean` | Boolean | True if boolean value |
+| `IsNull` | Boolean | True if null value |
+
+### NotesJSONObject
+
+Represents a JSON object (key-value pairs). Retrieved via `GetElementByName` or created via `AppendObject`.
+
+#### Methods
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `GetElementByName(name [, SuppressErrors])` | NotesJSONElement | Get element by property name |
+| `AppendElement(value, name)` | NotesJSONElement | Append a named value (**value first, name second**) |
+| `AppendArray(name)` | NotesJSONArray | Append a named array |
+| `AppendObject(name)` | NotesJSONObject | Append a named nested object |
+
+```lotusscript
+' Read object from JSON
+Dim obj As NotesJSONObject
+Set obj = nav.GetElementByName("address").Value
+Dim city As String
+city = obj.GetElementByName("city", True).Value
+
+' Build an object
+Dim newObj As NotesJSONObject
+Set newObj = nav.AppendObject("contact")
+Call newObj.AppendElement("Scott", "firstName")
+Call newObj.AppendElement("Rosano", "lastName")
+
+' Nested object
+Dim addr As NotesJSONObject
+Set addr = newObj.AppendObject("address")
+Call addr.AppendElement("Austin", "city")
+```
+
 ### Document to JSON Pattern
 
 ```lotusscript
@@ -274,7 +374,7 @@ Function CollectionToJSON(dc As NotesDocumentCollection) As String
     Set doc = dc.GetFirstDocument()
     While Not (doc Is Nothing)
         Dim obj As NotesJSONObject
-        Set obj = arr.AppendObject("")
+        Set obj = arr.AppendObject()
         Call obj.AppendElement(doc.UniversalID, "unid")
         Call obj.AppendElement(doc.GetItemValue("FullName")(0), "name")
         Call obj.AppendElement(doc.GetItemValue("Email")(0), "email")

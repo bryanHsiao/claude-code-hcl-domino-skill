@@ -374,7 +374,7 @@ Sub ListContacts(session As NotesSession, db As NotesDatabase, webDoc As NotesDo
     Set doc = dc.GetFirstDocument()
     While Not (doc Is Nothing)
         Dim obj As NotesJSONObject
-        Set obj = arr.AppendObjectElement()
+        Set obj = arr.AppendObject()
         Call obj.AppendElement("unid", doc.UniversalID)
         Call obj.AppendElement("firstName", doc.GetItemValue("FirstName")(0))
         Call obj.AppendElement("lastName", doc.GetItemValue("LastName")(0))
