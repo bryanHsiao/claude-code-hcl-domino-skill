@@ -50,8 +50,8 @@ Dim query As String
 query = "Form = 'Contact' and Status = 'Active' and City = 'Austin'"
 
 ' Execute with NotesQuery (basic)
-Dim nq As NotesQuery
-Set nq = db.CreateQuery()
+Dim nq As NotesDominoQuery
+Set nq = db.CreateDominoQuery()
 Dim dc As NotesDocumentCollection
 Set dc = nq.Execute(query)
 
@@ -82,8 +82,8 @@ Call qrp.AddColumn("Amount", "", "amount", SORT_DESCENDING)
 Dim query As String
 query = "Form = 'Contact' and Status = 'Active'"
 Dim dc As NotesDocumentCollection
-Dim nq As NotesQuery
-Set nq = db.CreateQuery()
+Dim nq As NotesDominoQuery
+Set nq = db.CreateDominoQuery()
 Set dc = nq.Execute(query)
 
 ' Process results into JSON

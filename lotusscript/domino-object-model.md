@@ -32,7 +32,7 @@ NotesSession
 ├── NotesStream
 ├── NotesJSONNavigator (v10+)
 ├── NotesHTTPRequest (v10+)
-└── NotesQuery (v10+, DQL)
+└── NotesDominoQuery (v10+, DQL)
 ```
 
 ## NotesSession
@@ -126,6 +126,20 @@ Set dc = db.Search("@Contains(Status; ""Active"")", Nothing, 0)
 
 ' Unprocessed documents (for agents)
 Set dc = db.UnprocessedDocuments
+
+' Profile documents — singleton settings/config documents
+' GetProfileDocument creates the document if it doesn't exist
+Dim profile As NotesDocument
+Set profile = db.GetProfileDocument("sysini")
+Dim companyName As String
+companyName = profile.GetItemValue("CompanyName")(0)
+' Update and save like any document
+Call profile.ReplaceItemValue("CompanyName", "Gigbuilder Inc")
+Call profile.Save(True, False)
+
+' DQL queries (v10+)
+Dim nq As NotesDominoQuery
+Set nq = db.CreateDominoQuery()
 
 ' Access control
 Dim acl As NotesACL

@@ -354,8 +354,8 @@ Sub ListContacts(session As NotesSession, db As NotesDatabase, webDoc As NotesDo
     End If
 
     ' Execute query
-    Dim nq As NotesQuery
-    Set nq = db.CreateQuery()
+    Dim nq As NotesDominoQuery
+    Set nq = db.CreateDominoQuery()
     Dim dc As NotesDocumentCollection
     Set dc = nq.Execute(query)
 
