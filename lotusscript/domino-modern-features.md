@@ -265,6 +265,37 @@ End Function
 
 Make outbound HTTP requests from LotusScript — for calling external APIs.
 
+### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `PreferStrings` | Boolean | Return response as string (handles international characters). Default: False |
+| `PreferUTF8` | Boolean | Return response as UTF-8 byte array. Auto-set when PreferStrings or PreferJSONNavigator is True |
+| `PreferJSONNavigator` | Boolean | Return a NotesJSONNavigator directly from Get/Post/Put/Patch. No size limitation. Default: False |
+| `ResponseCode` | Integer | HTTP status code from last request (200, 404, etc.). Read-only |
+| `TimeoutSec` | Integer | Request timeout in seconds |
+| `MaxRedirects` | Integer | Number of redirects allowed |
+
+### Methods
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `Get(url)` | Variant | HTTP GET — retrieve a resource |
+| `Post(url, body)` | Variant | HTTP POST — create or update a resource |
+| `Put(url, body)` | Variant | HTTP PUT — create or update a resource |
+| `Patch(url, body)` | Variant | HTTP PATCH — partial update a resource |
+| `DeleteResource(url)` | Variant | HTTP DELETE — delete a resource |
+| `SetHeaderField(name, value)` | | Set a request header |
+| `GetResponseHeaders()` | Variant | Returns variant array of response header name/value pairs |
+| `ResetHeaders()` | | Reset request headers to defaults |
+| `SetProxy(url)` | | Configure proxy server for requests |
+| `SetProxyUser(user, password)` | | Set proxy authentication credentials |
+| `ResetProxy()` | | Clear proxy settings |
+
+**Important:** The DELETE method is `DeleteResource()`, not `Delete_()` — unlike some documentation suggests.
+
+### Basic Usage
+
 ```lotusscript
 Dim session As New NotesSession
 Dim http As NotesHTTPRequest
@@ -273,14 +304,21 @@ Set http = session.CreateHTTPRequest()
 ' Set headers
 Call http.SetHeaderField("Content-Type", "application/json")
 Call http.SetHeaderField("Authorization", "Bearer " & apiToken)
+http.TimeoutSec = 30
 
-' GET request
+' GET request (string response)
+http.PreferStrings = True
 Dim response As String
 response = http.Get("https://api.example.com/data")
 
 ' Check response
-Print http.ResponseCode          ' 200, 404, etc.
-Print http.ResponseHeaders       ' Response headers
+If http.ResponseCode = 200 Then
+    Dim nav As NotesJSONNavigator
+    Set nav = session.CreateJSONNavigator(response)
+    ' ... navigate response
+Else
+    Print "Error: " & http.ResponseCode
+End If
 
 ' POST request
 Dim postBody As String
@@ -290,26 +328,46 @@ response = http.Post("https://api.example.com/contacts", postBody)
 ' PUT request
 response = http.Put("https://api.example.com/contacts/123", putBody)
 
+' PATCH request (partial update)
+Dim patchBody As String
+patchBody = |{"status": "active"}|
+response = http.Patch("https://api.example.com/contacts/123", patchBody)
+
 ' DELETE request
-response = http.Delete_("https://api.example.com/contacts/123")
-
-' Handle response
-If http.ResponseCode = 200 Then
-    ' Parse JSON response
-    Dim nav As NotesJSONNavigator
-    Set nav = session.CreateJSONNavigator(response)
-    ' ... navigate response
-Else
-    Print "Error: " & http.ResponseCode
-End If
-
-' Timeout and encoding settings
-http.TimeoutSec = 30
-http.PreferStrings = True        ' Return response as string rather than bytes
-' http.PreferUTF8 = True         ' Use UTF-8 encoding for request/response
+response = http.DeleteResource("https://api.example.com/contacts/123")
 ```
 
-**Note:** There is no `PreferJavaHTTP` property — do not confuse with other HTTP libraries. Use `PreferStrings` and `PreferUTF8` for encoding control.
+### PreferJSONNavigator — Direct JSON Parsing
+
+When calling APIs that return JSON, `PreferJSONNavigator` skips the manual string-to-JSON step and has no size limitation on the response:
+
+```lotusscript
+Dim http As NotesHTTPRequest
+Set http = session.CreateHTTPRequest()
+http.PreferJSONNavigator = True
+
+' Get returns a NotesJSONNavigator directly
+Dim jsonNav As NotesJSONNavigator
+Set jsonNav = http.Get("https://api.example.com/data")
+
+' Ready to query immediately — no CreateJSONNavigator needed
+Dim name As String
+name = jsonNav.GetElementByName("name").Value
+```
+
+### Reading Response Headers
+
+```lotusscript
+' GetResponseHeaders returns a variant array, not a string
+Dim headers As Variant
+headers = http.GetResponseHeaders()
+
+' Iterate header name/value pairs
+Dim i As Integer
+For i = 0 To UBound(headers)
+    Print headers(i)
+Next
+```
 
 **Note:** `Delete` is a reserved word in LotusScript, so the method is `Delete_` (with underscore).
 
