@@ -306,7 +306,7 @@ End Sub
 | `LTrim$()` / `RTrim$()` | Left/right trim | |
 | `Space$()` | Generate spaces | `Space$(5)` → `"     "` |
 | `String$()` | Repeat character | `String$(3, "x")` → `"xxx"` |
-| `StrConv()` | Convert case/format | |
+| `StrConv()` | Convert case/charset | `StrConv("hello world", 3)` → `"Hello World"` (ProperCase) |
 | `Str$()` | Number to string | `Str$(42)` → `" 42"` (note leading space) |
 | `CStr()` | Convert to string | `CStr(42)` → `"42"` (no leading space) |
 | `Val()` | String to number | `Val("42.5")` → `42.5` |
@@ -314,6 +314,7 @@ End Sub
 | `Chr$()` | ASCII to character | `Chr$(65)` → `"A"` |
 | `Format$()` | Format value (see below) | `Format$(1234.5, "#,##0.00")` |
 | `FullTrim()` | Trim leading, trailing, AND duplicate whitespace | `FullTrim("  a  b  ")` → `"a b"` |
+| `Replace()` | Find and replace in strings | `Replace("hello world", "world", "there")` |
 | `Hex$()` | Number to hex string | `Hex$(255)` → `"FF"` |
 | `Fraction()` | Fractional part of number | `Fraction(3.75)` → `0.75` |
 
@@ -558,8 +559,9 @@ Delete cust    ' Explicit cleanup
 | `TypeName()` | Returns type name as string |
 | `IsDate()` | True if valid date |
 | `Timer()` | Seconds since midnight (for timing) |
-| `Sleep()` | Pause execution (seconds) |
-| `Shell()` | Run OS command |
+| `Sleep()` | Pause execution for N seconds: `Sleep(3)` |
+| `Shell()` | Run OS command (on UNIX/Domino waits for completion) |
+| `RmDir` | Remove a directory |
 | `Environ$()` | Get OS environment variable |
 | `Dir$()` | File directory listing |
 | `FileLen()` | File size |
