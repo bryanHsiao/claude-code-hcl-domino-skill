@@ -312,7 +312,33 @@ End Sub
 | `Val()` | String to number | `Val("42.5")` → `42.5` |
 | `Asc()` | Character to ASCII | `Asc("A")` → `65` |
 | `Chr$()` | ASCII to character | `Chr$(65)` → `"A"` |
-| `Format$()` | Format value | `Format$(1234.5, "#,##0.00")` |
+| `Format$()` | Format value (see below) | `Format$(1234.5, "#,##0.00")` |
+| `FullTrim()` | Trim leading, trailing, AND duplicate whitespace | `FullTrim("  a  b  ")` → `"a b"` |
+| `Hex$()` | Number to hex string | `Hex$(255)` → `"FF"` |
+| `Fraction()` | Fractional part of number | `Fraction(3.75)` → `0.75` |
+
+### Format$ Patterns
+
+**Number formats:**
+```lotusscript
+Format$(1234.5, "#,##0.00")     ' "1,234.50"
+Format$(0.85, "0%")             ' "85%"
+Format$(1234, "Currency")       ' "$1,234.00" (OS-dependent)
+Format$(1234, "Scientific")     ' "1.23E+03"
+Format$(1, "Yes/No")            ' "Yes"
+```
+
+**Date/time formats:**
+```lotusscript
+Format$(Now, "yyyy-mm-dd")           ' "2026-03-23"
+Format$(Now, "mm/dd/yyyy hh:nn:ss")  ' "03/23/2026 14:30:00"
+Format$(Now, "dddd, mmmm d, yyyy")   ' "Monday, March 23, 2026"
+Format$(Now, "hh:nn AM/PM")          ' "02:30 PM"
+Format$(Now, "Short Date")           ' OS short date format
+Format$(Now, "Long Time")            ' OS long time format
+```
+
+**Key format characters:** `#` = optional digit, `0` = forced digit, `,` = thousands, `%` = multiply by 100, `d/m/y` = date, `h/n/s` = time (note: **n** for minutes, not m)
 
 ### LotusScript-Specific String Functions (not in VB!)
 
@@ -523,6 +549,7 @@ Delete cust    ' Explicit cleanup
 | `Dir$()` | File directory listing |
 | `FileLen()` | File size |
 | `FreeFile()` | Next available file number |
+| `GetThreadInfo()` | Runtime info: current line, proc name, module name, etc. |
 | `MessageBox` | Display message (client only — not for web!) |
 | `InputBox$` | Get input (client only — not for web!) |
 
