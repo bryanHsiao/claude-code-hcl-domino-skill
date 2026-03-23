@@ -160,35 +160,7 @@ If Not (elem Is Nothing) Then
 End If
 ```
 
-### Safe JSON Field Utility
-
-A practical utility function that wraps `GetElementByName` with error handling — returns the value as a string or empty string if the field is missing, null, or any error occurs:
-
-```lotusscript
-%REM
-    Function getJSONfield
-    Description: Provide a JSON object and field name — returns value or empty string
-%END REM
-Function getJSONfield(obj As Variant, fld As String) As String
-    Dim result As String
-    On Error GoTo errtrap
-    result = CStr(obj.GetElementByName(fld).Value)
-endsub:
-    getJSONfield = result
-    Exit Function
-errtrap:
-    result = ""
-    Resume endsub
-End Function
-```
-
-Usage:
-```lotusscript
-Dim name As String
-name = getJSONfield(nav, "firstName")    ' Returns value or "" — never crashes
-```
-
-This pattern uses error handling as flow control — the `On Error GoTo errtrap` catches both `Nothing.Value` errors and `CStr` conversion failures, then `Resume endsub` jumps to the cleanup label to return empty string.
+**Tip:** Consider writing a utility function that wraps `GetElementByName` with `On Error` handling to return a default value when the element is missing — avoids repeating the `Nothing` check throughout your code.
 
 ### NotesJSONObject
 

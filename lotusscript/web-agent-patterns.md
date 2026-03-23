@@ -202,10 +202,10 @@ Sub CreateContact(session As NotesSession, db As NotesDatabase, nav As NotesJSON
     Set doc = db.CreateDocument()
     doc.Form = "Contact"
 
-    ' Set fields from JSON using safe utility (see domino-modern-features.md)
-    Call doc.ReplaceItemValue("FirstName", getJSONfield(nav, "firstName"))
-    Call doc.ReplaceItemValue("LastName", getJSONfield(nav, "lastName"))
-    Call doc.ReplaceItemValue("Email", getJSONfield(nav, "email"))
+    ' Set fields from JSON
+    Call doc.ReplaceItemValue("FirstName", nav.GetElementByName("firstName").Value)
+    Call doc.ReplaceItemValue("LastName", nav.GetElementByName("lastName").Value)
+    Call doc.ReplaceItemValue("Email", nav.GetElementByName("email").Value)
 
     ' Set audit fields
     Call doc.ReplaceItemValue("CreatedBy", session.EffectiveUserName)
@@ -281,18 +281,19 @@ Sub UpdateContact(session As NotesSession, db As NotesDatabase, unid As String, 
         Exit Sub
     End If
 
-    ' Update fields from JSON using safe utility
-    ' getJSONfield returns "" if field missing — only update if present in JSON
-    Dim v As String
+    ' Update fields from JSON (only if present)
+    Dim elem As NotesJSONElement
 
-    v = getJSONfield(nav, "firstName")
-    If v <> "" Then Call doc.ReplaceItemValue("FirstName", v)
+    On Error Resume Next
+    Set elem = nav.GetElementByName("firstName")
+    If Not (elem Is Nothing) Then Call doc.ReplaceItemValue("FirstName", elem.Value)
 
-    v = getJSONfield(nav, "lastName")
-    If v <> "" Then Call doc.ReplaceItemValue("LastName", v)
+    Set elem = nav.GetElementByName("lastName")
+    If Not (elem Is Nothing) Then Call doc.ReplaceItemValue("LastName", elem.Value)
 
-    v = getJSONfield(nav, "email")
-    If v <> "" Then Call doc.ReplaceItemValue("Email", v)
+    Set elem = nav.GetElementByName("email")
+    If Not (elem Is Nothing) Then Call doc.ReplaceItemValue("Email", elem.Value)
+    On Error GoTo ErrHandler
 
     ' Audit trail
     Call doc.ReplaceItemValue("ModifiedBy", session.EffectiveUserName)
