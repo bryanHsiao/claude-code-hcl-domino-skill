@@ -272,7 +272,7 @@ Make outbound HTTP requests from LotusScript — for calling external APIs.
 | `PreferStrings` | Boolean | Return response as string (handles international characters). Default: False |
 | `PreferUTF8` | Boolean | Return response as UTF-8 byte array. Auto-set when PreferStrings or PreferJSONNavigator is True |
 | `PreferJSONNavigator` | Boolean | Return a NotesJSONNavigator directly from Get/Post/Put/Patch. No size limitation. Default: False |
-| `ResponseCode` | Integer | HTTP status code from last request (200, 404, etc.). Read-only |
+| `ResponseCode` | String | Full HTTP status line (e.g., `"HTTP/1.1 200 OK"`). Read-only. Use `InStr()` to check status |
 | `TimeoutSec` | Integer | Request timeout in seconds |
 | `MaxRedirects` | Integer | Number of redirects allowed |
 
@@ -312,7 +312,8 @@ Dim response As String
 response = http.Get("https://api.example.com/data")
 
 ' Check response
-If http.ResponseCode = 200 Then
+' ResponseCode is a STRING (e.g., "HTTP/1.1 200 OK") — use InStr, not =
+If InStr(http.ResponseCode, "200") > 0 Then
     Dim nav As NotesJSONNavigator
     Set nav = session.CreateJSONNavigator(response)
     ' ... navigate response
