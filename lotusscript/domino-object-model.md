@@ -414,19 +414,22 @@ Print nav.Count
 
 ## NotesDocumentCollection
 
-A collection of documents from searches or other operations.
+A collection of documents from searches, view lookups, or other operations.
 
 ```lotusscript
 Dim dc As NotesDocumentCollection
 
-' Get from search
-Set dc = db.FTSearch("query", 0)
-Set dc = db.Search("@Contains(Status; ""Active"")", Nothing, 0)
+' Common ways to get a collection
+Set dc = db.FTSearch("query", 0)                                    ' Full-text search
+Set dc = db.Search("@Contains(Status; ""Active"")", Nothing, 0)     ' Formula search
+Set dc = view.GetAllDocumentsByKey("SearchValue", True)              ' View key lookup
 
 ' Properties
 dc.Count                    ' Number of documents
+dc.Query                    ' Text of the query that produced this collection
+dc.IsSorted                 ' True only if from full-text search
 
-' Iterate
+' Iterate — always use GetFirstDocument/GetNextDocument (fastest)
 Set doc = dc.GetFirstDocument()
 While Not (doc Is Nothing)
     ' process doc
@@ -442,17 +445,53 @@ While Not (doc Is Nothing)
     Set doc = nextDoc
 Wend
 
-' Bulk operations (fast)
-Call dc.StampAll("Status", "Archived")
-Call dc.RemoveAll(True)
+' GetNthDocument — 1-based, but SLOW for iteration. Use GetFirst/GetNext instead
+Set doc = dc.GetNthDocument(5)
 
-' Add/remove documents
+' Bulk operations (fast — no iteration needed)
+Call dc.StampAll("Status", "Archived")         ' Update one field on all docs
+Call dc.RemoveAll(True)                         ' Delete all docs in collection
+Call dc.PutAllInFolder("FolderName")            ' Add all to folder
+Call dc.RemoveAllFromFolder("FolderName")       ' Remove all from folder
+Call dc.MarkAllRead()                           ' Mark all as read
+Call dc.MarkAllUnread()                         ' Mark all as unread
+
+' Add/remove documents from collection (not from database)
 Call dc.AddDocument(doc)
 Call dc.DeleteDocument(doc)
 
-' Get specific document
-Set doc = dc.GetNthDocument(5)    ' 1-based index!
+' Check if a document is in the collection
+If dc.Contains(doc) Then
+    ' doc is in collection
+End If
+
+' Set operations — combine, filter, or exclude collections
+' All require documents from the same database
+' All modify the collection IN PLACE
+
+' Merge — union (add docs from dc2 not already in dc)
+Call dc.Merge(dc2)
+
+' Intersect — keep only docs that exist in both dc and dc2
+Call dc.Intersect(dc2)
+
+' Subtract — remove from dc any docs that exist in dc2
+Call dc.Subtract(dc2)
+
+' Clone — copy collection before modifying
+Dim dcCopy As NotesDocumentCollection
+Set dcCopy = dc.Clone()
+Call dcCopy.Intersect(dc2)    ' Original dc unchanged
+
+' Refine with full-text search (reduces existing collection)
+Call dc.FTSearch("narrowing query", 0)
 ```
+
+**Performance tips:**
+- Use `GetFirstDocument`/`GetNextDocument` for iteration — `GetNthDocument` gets progressively slower
+- `StampAll` is much faster than iterating and saving individually
+- Set operations (`Merge`/`Intersect`/`Subtract`) accept a single document, a collection, or view entries
+- `Clone` before set operations if you need the original collection intact
 
 ## NotesItem
 
