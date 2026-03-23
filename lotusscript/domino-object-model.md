@@ -203,17 +203,26 @@ End If
 ' Extended class syntax (shorthand — not always reliable, avoid for multi-value)
 firstName = doc.FirstName(0)    ' Same as GetItemValue("FirstName")(0)
 
+' Check field existence — preferred over GetFirstItem + Nothing check
+If doc.HasItem("FieldName") Then
+    ' field exists on document
+End If
+
 ' Key properties
 doc.UniversalID          ' UNID — unique across replicas
 doc.NoteID               ' Note ID — unique within database
 doc.Created              ' Creation date
 doc.LastModified         ' Last modification date
+doc.LastAccessed         ' Last modified or read date
 doc.Form                 ' Form name (shorthand for GetItemValue("Form")(0))
-doc.IsNewNote            ' True if not yet saved
-doc.IsResponse           ' True if response document
+doc.IsNewNote            ' True if newly created and not yet saved
+doc.IsResponse           ' True if response (child) document
+doc.IsProfile            ' True if profile document
 doc.ParentDocumentUNID   ' UNID of parent (for response docs)
+doc.ParentDatabase       ' The NotesDatabase containing this document
 doc.Authors              ' Array of author names
-doc.Size                 ' Document size in bytes
+doc.Size                 ' Document size in bytes including attachments
+doc.FTSearchScore        ' Relevance score from full-text search
 
 ' Save document
 Call doc.Save(True, False)     ' (force, createResponse)
@@ -231,19 +240,26 @@ Call doc.ComputeWithForm(False, False)
 Dim newDoc As NotesDocument
 Set newDoc = doc.CopyToDatabase(targetDb)
 
-' Make response
-Call doc.MakeResponse(parentDoc)
-
-' Render to RichText (for web — returns computed form as text)
-Call doc.RenderToRTItem(rtItem)
-
 ' Remove an item (field)
 Call doc.RemoveItem("FieldName")
 
-' Check if field has a value
-If doc.GetItemValue("Status")(0) <> "" Then
-    ' field has value
-End If
+' Response (child) document hierarchy
+' Create a child document linked to a parent
+Call doc.MakeResponse(parentDoc)
+
+' Get all immediate child documents of a parent
+Dim responses As NotesDocumentCollection
+Set responses = parentDoc.Responses
+Dim childDoc As NotesDocument
+Set childDoc = responses.GetFirstDocument()
+While Not (childDoc Is Nothing)
+    ' process child document
+    Set childDoc = responses.GetNextDocument(childDoc)
+Wend
+
+' Folder operations
+Call doc.PutInFolder("FolderName")         ' Add to folder (creates folder if needed)
+Call doc.RemoveFromFolder("FolderName")    ' Remove from folder
 
 ' GetFirstItem for more control
 Dim item As NotesItem
