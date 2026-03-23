@@ -353,6 +353,21 @@ Format$(Now, "Long Time")            ' OS long time format
 
 **StrCompare comparison modes:** 0 = case-sensitive, 1 = case-insensitive, 4 = pitch-insensitive, 5 = case+pitch insensitive
 
+### Split and Join
+
+```lotusscript
+' Split — break a string into an array
+Dim parts As Variant
+parts = Split("a,b,c", ",")       ' Result: ["a", "b", "c"]
+parts = Split("hello world")       ' Default delimiter is space: ["hello", "world"]
+
+' Join / Implode — combine an array into a string (they are identical)
+Dim result As String
+result = Join(parts, ",")          ' "a,b,c"
+result = Implode(parts, "-")       ' "a-b-c"
+result = Join(parts)               ' "a b c" (default delimiter is space)
+```
+
 ### String Delimiters
 ```lotusscript
 ' Double quotes (standard)
@@ -549,6 +564,7 @@ Delete cust    ' Explicit cleanup
 | `Dir$()` | File directory listing |
 | `FileLen()` | File size |
 | `FreeFile()` | Next available file number |
+| `Kill` | Delete a file from disk |
 | `GetThreadInfo()` | Runtime info: current line, proc name, module name, etc. |
 | `MessageBox` | Display message (client only — not for web!) |
 | `InputBox$` | Get input (client only — not for web!) |
