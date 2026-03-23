@@ -312,14 +312,26 @@ Represents a single JSON value. Returned by `GetElementByName`, `GetElementByPoi
 
 Represents a JSON object (key-value pairs). Retrieved via `GetElementByName` or created via `AppendObject`.
 
+**Key distinction:** `AppendObject` on an **array** takes no parameters (array elements don't have names). `AppendObject` on an **object** or **navigator** takes a **name** parameter (object properties need keys).
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Size` | Long | Number of elements in the object |
+
 #### Methods
 
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `GetElementByName(name [, SuppressErrors])` | NotesJSONElement | Get element by property name |
+| `GetFirstElement()` | NotesJSONElement | First element in the object |
+| `GetNextElement(element)` | NotesJSONElement | Next element after the given one |
+| `GetNthElement(index [, SuppressErrors])` | NotesJSONElement | Element by position (1-based) |
 | `AppendElement(value, name)` | NotesJSONElement | Append a named value (**value first, name second**) |
 | `AppendArray(name)` | NotesJSONArray | Append a named array |
 | `AppendObject(name)` | NotesJSONObject | Append a named nested object |
+| `Copy(sourceObject)` | | Copy all elements from another NotesJSONObject (v14.5.1+) |
 
 ```lotusscript
 ' Read object from JSON
@@ -328,16 +340,31 @@ Set obj = nav.GetElementByName("address").Value
 Dim city As String
 city = obj.GetElementByName("city", True).Value
 
+' Iterate object properties
+Dim el As NotesJSONElement
+Set el = obj.GetFirstElement()
+While Not (el Is Nothing)
+    Print el.Name & " = " & el.Value
+    Set el = obj.GetNextElement(el)
+Wend
+
 ' Build an object
 Dim newObj As NotesJSONObject
-Set newObj = nav.AppendObject("contact")
+Set newObj = nav.AppendObject("contact")        ' Named — on navigator/object
 Call newObj.AppendElement("Scott", "firstName")
 Call newObj.AppendElement("Rosano", "lastName")
 
 ' Nested object
 Dim addr As NotesJSONObject
-Set addr = newObj.AppendObject("address")
+Set addr = newObj.AppendObject("address")        ' Named — on object
 Call addr.AppendElement("Austin", "city")
+
+' Compare: AppendObject on an ARRAY takes no name
+Dim arr As NotesJSONArray
+Set arr = nav.AppendArray("items")
+Dim item As NotesJSONObject
+Set item = arr.AppendObject()                    ' No name — on array
+Call item.AppendElement("value", "key")
 ```
 
 ### Document to JSON Pattern
