@@ -372,7 +372,11 @@ Set nav = view.CreateViewNavMaxLevel(0)    ' Top level only
 
 ## NotesViewEntry and NotesViewEntryCollection
 
+A `NotesViewEntry` represents a single row in a view. A `NotesViewEntryCollection` is a set of entries that preserves view sort order — unlike `NotesDocumentCollection` which is unsorted.
+
 ```lotusscript
+' --- NotesViewEntry ---
+
 ' Entry types
 entry.IsDocument       ' True if document entry
 entry.IsCategory       ' True if category entry
@@ -383,25 +387,51 @@ Set doc = entry.Document
 
 ' Column values without opening document (fast)
 Dim values As Variant
-values = entry.ColumnValues
+values = entry.ColumnValues    ' Array: (0) = first column, (1) = second, etc.
 
-' Collection operations
+' --- NotesViewEntryCollection ---
+
+' Get a collection (preserves view sort order)
 Dim vec As NotesViewEntryCollection
 Set vec = view.AllEntries
+Set vec = view.GetAllEntriesByKey("SearchValue", True)
 Print vec.Count
 
-' Iterate collection
+' Iterate
 Set entry = vec.GetFirstEntry()
 While Not (entry Is Nothing)
     ' process
     Set entry = vec.GetNextEntry(entry)
 Wend
 
-' Stamp all (bulk update — very fast)
+' Bulk operations
 Call vec.StampAll("Status", "Processed")
-
-' Remove all from database
 Call vec.RemoveAll(True)
+Call vec.PutAllInFolder("FolderName")
+Call vec.RemoveAllFromFolder("FolderName")
+Call vec.MarkAllRead()
+Call vec.MarkAllUnread()
+
+' Add/remove entries
+Call vec.AddEntry(entry)
+Call vec.DeleteEntry(entry)
+
+' Check membership
+If vec.Contains(entry) Then
+    ' entry is in collection
+End If
+
+' Set operations (same as NotesDocumentCollection — modify in place)
+Call vec.Merge(vec2)        ' Union
+Call vec.Intersect(vec2)    ' Keep only common
+Call vec.Subtract(vec2)     ' Remove matching
+
+' Clone before modifying
+Dim vecCopy As NotesViewEntryCollection
+Set vecCopy = vec.Clone()
+
+' Refine with full-text search
+Call vec.FTSearch("narrowing query", 0)
 ```
 
 ## NotesViewNavigator
