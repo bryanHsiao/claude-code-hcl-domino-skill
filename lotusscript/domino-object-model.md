@@ -285,7 +285,7 @@ End If
 
 ## NotesView
 
-Represents a view or folder in a database. Views are pre-indexed lookups — much faster than searching.
+Represents a view or folder in a database. Views are pre-indexed collections of documents filtered by a selection formula (e.g., `Status="Booked"`). They are the primary way to look up and iterate documents in Domino — like a pre-built, indexed query.
 
 ```lotusscript
 Dim view As NotesView
@@ -293,17 +293,26 @@ Set view = db.GetView("AllContacts")
 
 ' Key properties
 view.Name                    ' View name
-view.EntryCount              ' Number of entries
+view.EntryCount              ' Total entries including children/responses
+view.TopLevelEntryCount      ' Top-level documents only (excludes children)
+view.ColumnCount             ' Number of columns
+view.ColumnNames             ' Array of column names
 view.IsFolder                ' True if folder
-view.Columns                 ' Array of NotesViewColumn
+view.IsCategorized           ' True if categorized view
+view.SelectionFormula        ' The formula that selects documents for this view
 
-' Get document by key (FAST lookup using view index)
+' Get single document by key (FAST — uses view index)
 Dim doc As NotesDocument
 Set doc = view.GetDocumentByKey("SearchValue", True)    ' True = exact match
 ' Multiple keys for multi-column lookup
 Set doc = view.GetDocumentByKey(Array("Key1", "Key2"), True)
 
-' Get all documents matching key
+' Get ALL documents matching key — two options:
+' As NotesDocumentCollection (unsorted)
+Dim dc As NotesDocumentCollection
+Set dc = view.GetAllDocumentsByKey("SearchValue", True)
+
+' As NotesViewEntryCollection (view-sorted order)
 Dim vec As NotesViewEntryCollection
 Set vec = view.GetAllEntriesByKey("SearchValue", True)
 
@@ -314,18 +323,32 @@ While Not (doc Is Nothing)
     Set doc = view.GetNextDocument(doc)
 Wend
 
+' Response hierarchy navigation
+Dim child As NotesDocument
+Set child = view.GetChild(parentDoc)          ' First response to parent
+Dim sibling As NotesDocument
+Set sibling = view.GetNextSibling(doc)        ' Next doc at same level
+Set sibling = view.GetPrevSibling(doc)        ' Previous doc at same level
+Dim parent As NotesDocument
+Set parent = view.GetParentDocument(childDoc) ' Parent of response doc
+
 ' Refresh the view index
 Call view.Refresh()
 
 ' Get all entries
 Set vec = view.AllEntries
 
-' FT search within view
+' Full-text search within view (database must be FT indexed)
 Dim count As Integer
-count = view.FTSearch("query", maxDocs)
+count = view.FTSearch("query", 0)             ' 0 = no limit
 ' Then iterate with GetFirstDocument/GetNextDocument
+' Call view.Clear() to remove FT search filtering
 
-' Column values (faster than opening documents)
+' FTSearchSorted — search with sort control
+count = view.FTSearchSorted("query", 0, "ColumnName", True, False, False, False)
+' Parameters: query, maxDocs, sortColumn, ascending, exactCase, variants, fuzzy
+
+' Column values via navigator (faster than opening documents)
 Dim entry As NotesViewEntry
 Dim nav As NotesViewNavigator
 Set nav = view.CreateViewNav()
@@ -336,9 +359,16 @@ While Not (entry Is Nothing)
     ' colVals(0) = first column, colVals(1) = second, etc.
     Set entry = nav.GetNextEntry(entry)
 Wend
+
+' Category-specific navigators
+Set nav = view.CreateViewNavFromCategory("CategoryName")
+Set nav = view.CreateViewNavMaxLevel(0)    ' Top level only
 ```
 
-**Performance tip:** Use `view.GetDocumentByKey()` for lookups — it uses the view index and is much faster than `db.Search()` or `db.FTSearch()` for key-based retrieval.
+**Performance tips:**
+- Use `view.GetDocumentByKey()` for lookups — it uses the view index and is much faster than `db.Search()` or `db.FTSearch()`
+- `GetAllDocumentsByKey` returns an unsorted collection; `GetAllEntriesByKey` preserves view sort order
+- Use `NotesViewNavigator` with `entry.ColumnValues` when you only need column data — avoids opening each document
 
 ## NotesViewEntry and NotesViewEntryCollection
 
