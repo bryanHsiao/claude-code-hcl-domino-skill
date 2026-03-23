@@ -303,10 +303,13 @@ Else
     Print "Error: " & http.ResponseCode
 End If
 
-' Timeout and SSL settings
+' Timeout and encoding settings
 http.TimeoutSec = 30
-http.PreferJavaHTTP = True       ' Use Java HTTP stack (more reliable)
+http.PreferStrings = True        ' Return response as string rather than bytes
+' http.PreferUTF8 = True         ' Use UTF-8 encoding for request/response
 ```
+
+**Note:** There is no `PreferJavaHTTP` property — do not confuse with other HTTP libraries. Use `PreferStrings` and `PreferUTF8` for encoding control.
 
 **Note:** `Delete` is a reserved word in LotusScript, so the method is `Delete_` (with underscore).
 
