@@ -79,6 +79,7 @@ End Sub
 10. **Chr(0) is CRLF** — in Domino, `Chr(0)` acts as `Chr(10)+Chr(13)` (newline), not a null byte as in standard ASCII. Long-standing Domino behavior since the 1990s.
 11. **Large POST bodies are chunked** — Domino splits large `Request_Content` into numbered fields (`request_content_000`, `request_content_001`, etc.), each ~32-64K depending on platform
 12. **NotesHTTPRequest.ResponseCode is a String** — returns the full status line (e.g., `"HTTP/1.1 200 OK"`), NOT an integer. Use `InStr(http.ResponseCode, "200") > 0` to check status — never `http.ResponseCode = 200`
+13. **LotusScript has no `.Recycle()` method** — `recycle()` is a **Java Domino API** (`lotus.domino`) method for releasing C++ backend handles from the JVM. LotusScript objects are managed by the LotusScript runtime; calling `.Recycle()` raises *"Method or member not found"*. To release a backend object early, use `Set obj = Nothing` or `Delete obj`; otherwise let it go out of scope.
 
 ## Reference Files
 
