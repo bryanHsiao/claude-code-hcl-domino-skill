@@ -507,6 +507,32 @@ End Sub
 
 ## Error Handling Best Practices
 
+An unhandled error in a web agent is worse than in the Notes client: there is no
+debugger dialog — just a broken or truncated response, and the browser shows a
+raw server error. A single top-level handler in `Initialize` fixes this, and it
+works because of three things:
+
+- **`On Error` is per-routine, and unhandled errors bubble up.** A Sub you call
+  that has no handler of its own passes its error up to the caller's handler, so
+  one `On Error GoTo` in `Initialize` catches errors from everything it calls —
+  no need to repeat it in every Sub.
+- **The response is whatever you `Print`.** The handler owns the output; its job
+  is to `Print` a clean error (headers + blank line + a JSON or HTML body)
+  instead of letting the agent die mid-stream.
+- **Build the body as a string and `Print` it last.** If you `Print` headers and
+  then error while building the body, the handler can't cleanly reset the
+  response (duplicate headers, half-written body). Assemble the whole body in a
+  variable first; then a mid-build error leaves the handler free to emit its own
+  complete response — which is why the Basic Web Agent Template builds
+  `responseBody` before printing anything.
+
+Two output details keep the error path valid: the blank line after
+`Content-Type` is the required header/body separator, and `Error$` must be
+escaped before it goes into a JSON string — a message containing `"` would
+otherwise produce invalid JSON, so `Replace(Error$, |"|, |\"|)`. Log the real
+message (`Err` / `Erl` / `Error$`) but return a generic one to the client, so an
+internal error string is never leaked to the browser.
+
 ```lotusscript
 ' Centralized error handler with logging
 Sub HandleError(session As NotesSession, db As NotesDatabase, agentName As String)
